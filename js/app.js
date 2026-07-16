@@ -1781,6 +1781,68 @@ function orderTimeline(order, options = {}) {
   `;
 }
 
+function orderStatusSummary(order) {
+  const status = normalizeOrderStatus(order.status, order.pickupTime);
+  const pickupText = dateText(order.pickupTime);
+  const pickupLocation = order.pickupLocation || "";
+  const summaries = {
+    "已下單": {
+      title: "已收到預訂",
+      message: "管理員確認與備貨後，狀態會更新為可取貨。",
+      detail: pickupText !== "-" ? `預計取貨：${pickupText}` : "取貨時間以管理員通知為準。",
+      tone: ""
+    },
+    "可取貨": {
+      title: "商品可以取貨了",
+      message: "請依取貨時間與地點前往，取貨時可出示訂單編號。",
+      detail: pickupLocation ? `取貨地點：${pickupLocation}` : "取貨地點以管理員通知為準。",
+      tone: "order-progress-ready"
+    },
+    "已取貨": {
+      title: "訂單已完成",
+      message: "已完成取貨，謝謝支持社區團購。",
+      detail: `下單時間：${orderDateText(order)}`,
+      tone: "order-progress-done"
+    },
+    "未取貨": {
+      title: "取貨日已過",
+      message: "這筆訂單標記為未取貨，如需協助請聯絡管理員。",
+      detail: pickupText !== "-" ? `原取貨時間：${pickupText}` : "",
+      tone: "order-progress-alert"
+    },
+    "已取消": {
+      title: "訂單已取消",
+      message: "這筆訂單已取消，如有疑問請聯絡管理員。",
+      detail: "",
+      tone: "order-progress-alert"
+    }
+  };
+  return summaries[status] || {
+    title: status || "訂單處理中",
+    message: "目前正在處理訂單，請稍後再確認最新狀態。",
+    detail: "",
+    tone: ""
+  };
+}
+
+function orderProgressPanel(order) {
+  const summary = orderStatusSummary(order);
+  return `
+    <div class="order-progress-card ${summary.tone}">
+      <div class="order-progress-head">
+        <div>
+          <span>目前狀態</span>
+          <strong>${escapeHtml(summary.title)}</strong>
+        </div>
+        ${statusBadge(order.status)}
+      </div>
+      ${orderTimeline(order, { compact: true })}
+      <p>${escapeHtml(summary.message)}</p>
+      ${summary.detail ? `<p class="meta">${escapeHtml(summary.detail)}</p>` : ""}
+    </div>
+  `;
+}
+
 function orderSummary(order, options = {}) {
   const isAdmin = options.admin === true;
   return `
@@ -2045,7 +2107,7 @@ function customerOrderCard(order) {
         <p class="meta">訂單 ${escapeHtml(order.orderId || "-")} · ${Number(order.quantity || 0)} 份 · ${money(order.totalAmount)}</p>
         <p class="meta">下單 ${orderDateText(order)}</p>
         <p class="meta">取貨 ${dateText(order.pickupTime)} · ${escapeHtml(order.pickupLocation || "-")}</p>
-        ${orderTimeline(order, { compact: true })}
+        ${orderProgressPanel(order)}
       </div>
       <div class="order-card-actions">
         <button class="btn secondary inline copyOrderCardId" type="button" data-order-id="${escapeHtml(order.orderId || "")}">複製編號</button>
@@ -2898,6 +2960,7 @@ function matchingWishes(wishes, title) {
 function wishCard(wish, { admin = false } = {}) {
   const reply = wishAdminReply(wish);
   const votes = Number(wish.votes || 0);
+  const openedHref = wishOpenedProductHref(wish);
   return `
     <article class="card product-card wish-card">
       ${optimizedImage(wish.imageUrl, wish.title || "許願")}
@@ -2910,6 +2973,7 @@ function wishCard(wish, { admin = false } = {}) {
         ${wishProgressPanel(wish, { admin })}
         ${reply ? `<div class="admin-reply"><strong>管理員回覆</strong><p>${escapeHtml(reply)}</p></div>` : ""}
         <div class="pill-row">
+          ${openedHref ? `<a class="btn success inline" href="${escapeHtml(openedHref)}">去看商品</a>` : ""}
           ${admin ? `
             <button class="btn secondary inline toggleWishBtn" data-id="${wish.id}" data-active="${wish.isActive !== false}">${wish.isActive === false ? "上架" : "下架"}</button>
             <button class="btn danger inline deleteWishBtn" data-id="${wish.id}">刪除</button>
@@ -2930,6 +2994,12 @@ function wishIsAccepted(wish) {
 
 function wishIsOpened(wish) {
   return wish.isOpened === true || wish.opened === true || Boolean(wish.productId || wish.groupProductId) || /開團/.test(wish.status || "");
+}
+
+function wishOpenedProductHref(wish) {
+  const productId = wish.productId || wish.groupProductId || "";
+  if (!productId || !wishIsOpened(wish)) return "";
+  return `product.html?id=${encodeURIComponent(productId)}`;
 }
 
 function wishProgressPanel(wish, { admin = false } = {}) {
@@ -3015,6 +3085,7 @@ function wishDetail(wish) {
   const voters = Array.isArray(wish.voters) ? wish.voters : [];
   const reply = wishAdminReply(wish);
   const votes = Number(wish.votes || 0);
+  const openedHref = wishOpenedProductHref(wish);
   return `
     <button class="modal-close" id="closeWishDetailModal" type="button" aria-label="關閉">×</button>
     <div class="section-head">
@@ -3035,6 +3106,7 @@ function wishDetail(wish) {
       ${voters.length ? voters.map(phone => `<span class="pill">${escapeHtml(phone)}</span>`).join("") : `<span class="meta">尚無投票紀錄</span>`}
     </div>
     <div class="modal-actions">
+      ${openedHref ? `<a class="btn success inline" href="${escapeHtml(openedHref)}">去看商品</a>` : ""}
       <button class="btn inline" id="createProductFromWishBtn" type="button" data-id="${wish.id}">開團</button>
     </div>
   `;

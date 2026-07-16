@@ -346,6 +346,59 @@ section + section {
   gap: 8px;
 }
 
+.order-progress-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #f5e4cf;
+  border-radius: var(--radius);
+  background: #fffaf3;
+}
+
+.order-progress-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.order-progress-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.order-progress-head div {
+  display: grid;
+  gap: 2px;
+}
+
+.order-progress-head span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.order-progress-head strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.order-progress-ready {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.order-progress-done {
+  background: #f8fafc;
+}
+
+.order-progress-alert {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
 .order-timeline {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2716,6 +2769,15 @@ tbody tr:hover {
   .order-card-actions {
     grid-column: 1 / -1;
     width: 100%;
+  }
+
+  .order-progress-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .order-progress-head .status {
+    align-self: flex-start;
   }
 
   body[data-page="product"] {
