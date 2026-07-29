@@ -623,6 +623,47 @@ function productOrderNotice(product, { canOrder, wishable, remaining } = {}) {
   `;
 }
 
+function productPurchaseBrief(product, { canOrder, remaining } = {}) {
+  const stockText = isProductUnlimited(product) ? "不限量供應" : `剩餘 ${remaining} 份`;
+  const deadlineText = product.deadline ? stackedDateText(product.deadline) : "依頁面公告";
+  const pickupTimeText = product.pickupTime ? stackedDateText(product.pickupTime) : "管理員通知";
+  const pickupLocationText = product.pickupLocation ? escapeHtml(product.pickupLocation) : "管理員通知";
+  const statusText = canOrder ? "可預訂" : "暫不可預訂";
+  const statusClass = canOrder ? "status-green" : "status-gray";
+
+  return `
+    <section class="purchase-brief" aria-label="預購資訊">
+      <div class="purchase-brief-head">
+        <div>
+          <p class="eyebrow">預購資訊</p>
+          <h2>下單前先確認</h2>
+        </div>
+        <span class="status ${statusClass}">${statusText}</span>
+      </div>
+      <div class="purchase-brief-grid">
+        <div>
+          <span>截單時間</span>
+          <strong>${deadlineText}</strong>
+          ${product.deadline ? `<small>${deadlineCountdownText(product.deadline)}</small>` : ""}
+        </div>
+        <div>
+          <span>取貨時間</span>
+          <strong>${pickupTimeText}</strong>
+        </div>
+        <div>
+          <span>取貨地點</span>
+          <strong>${pickupLocationText}</strong>
+        </div>
+        <div>
+          <span>庫存狀態</span>
+          <strong>${stockText}</strong>
+          <small>送出訂單後才會保留數量</small>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 function productContinueActions(product, { canOrder, wishable } = {}) {
   const category = product.category || "其他";
   const categoryHref = `products.html?category=${encodeURIComponent(category)}`;
@@ -1336,6 +1377,8 @@ async function nextOrderId() {
 async function initProductDetail() {
   const id = getParam("id");
   const root = $("#productDetail");
+  $("#orderModal")?.remove();
+  document.body.classList.remove("modal-lock");
   root.innerHTML = productDetailSkeleton();
   root.setAttribute("aria-busy", "true");
   if (!id) {
@@ -1394,6 +1437,7 @@ async function initProductDetail() {
         <div><span>剩餘</span><strong>${isProductUnlimited(product) ? "不限量" : remaining}</strong></div>
         ${product.deadline ? `<div><span>倒數截止</span><strong>${deadlineCountdownText(product.deadline)}</strong></div>` : ""}
       </div>
+      ${productPurchaseBrief(product, { canOrder, remaining })}
       ${productStockProgress(product)}
       <div class="product-description">${escapeHtml(product.description || "")}</div>
       <div class="info-list">
@@ -1456,8 +1500,27 @@ async function initProductDetail() {
               <span>預估總金額</span>
               <strong id="orderEstimateTotal">${money(product.price)}</strong>
             </div>
+            <div class="checkout-confirm-panel" id="orderConfirmPanel" hidden tabindex="-1">
+              <div class="checkout-confirm-head">
+                <div>
+                  <span>送出前確認</span>
+                  <strong>請再確認一次預訂內容</strong>
+                </div>
+                <span class="status status-orange">第 2 步</span>
+              </div>
+              <div class="checkout-confirm-grid">
+                <div><span>商品</span><strong>${escapeHtml(product.name)}</strong></div>
+                <div><span>姓名</span><strong id="orderConfirmName">-</strong></div>
+                <div><span>電話</span><strong id="orderConfirmPhone">-</strong></div>
+                <div><span>數量</span><strong id="orderConfirmQuantity">1</strong></div>
+                <div><span>總金額</span><strong id="orderConfirmTotal">${money(product.price)}</strong></div>
+                ${product.pickupTime ? `<div><span>取貨時間</span><strong>${compactDateText(product.pickupTime)}</strong></div>` : ""}
+                ${product.pickupLocation ? `<div><span>取貨地點</span><strong>${escapeHtml(product.pickupLocation)}</strong></div>` : ""}
+              </div>
+              <p>確認資料正確後，再按一次「確認送出預購」。</p>
+            </div>
             <div class="field"><label>備註</label><textarea name="note"></textarea></div>
-            <button class="btn">送出預購</button>
+            <button class="btn order-submit-button" id="orderSubmitBtn">確認預訂內容</button>
           </form>
         </div>
       </div>
@@ -1472,8 +1535,16 @@ async function initProductDetail() {
     </section>
   `;
 
-  $("#openOrderModalBtn")?.addEventListener("click", () => $("#orderModal").classList.add("open"));
-  $("#closeOrderModal")?.addEventListener("click", () => $("#orderModal").classList.remove("open"));
+  const renderedOrderModal = $("#orderModal", root);
+  if (renderedOrderModal) document.body.append(renderedOrderModal);
+  const orderModal = $("#orderModal");
+  const setOrderModalOpen = isOpen => {
+    orderModal?.classList.toggle("open", isOpen);
+    document.body.classList.toggle("modal-lock", isOpen);
+    if (!isOpen) resetOrderConfirmation($("#orderForm"));
+  };
+  $("#openOrderModalBtn")?.addEventListener("click", () => setOrderModalOpen(true));
+  $("#closeOrderModal")?.addEventListener("click", () => setOrderModalOpen(false));
   $("#shareProductBtn")?.addEventListener("click", async event => {
     const button = event.currentTarget;
     const shareData = {
@@ -1496,17 +1567,36 @@ async function initProductDetail() {
   initProductGallery();
   renderRelatedProducts(product);
   initOrderQuantityControls({ unitPrice: Number(product.price || 0), maxQuantity: isProductUnlimited(product) ? Infinity : remaining });
-  $("#orderForm").addEventListener("submit", async event => {
+  const orderForm = $("#orderForm");
+  orderForm.addEventListener("input", event => {
+    if (event.target?.id !== "orderQuantity") resetOrderConfirmation(orderForm);
+  });
+  orderForm.addEventListener("change", () => resetOrderConfirmation(orderForm));
+  orderForm.addEventListener("submit", async event => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const quantity = Number(form.get("quantity"));
-    const orderId = await nextOrderId();
+    const submitButton = $("#orderSubmitBtn", formElement);
+    if (formElement.dataset.confirmed !== "true") {
+      updateOrderConfirmation(formElement, product, quantity);
+      formElement.dataset.confirmed = "true";
+      if (submitButton) submitButton.textContent = "確認送出預購";
+      $("#orderConfirmPanel", formElement)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "送出中...";
+    }
     const phone = form.get("phone").trim();
     const customerName = form.get("customerName").trim();
     const lineId = form.get("lineId").trim();
-    const hashedPhone = await phoneHash(phone);
 
     try {
+      const orderId = await nextOrderId();
+      const hashedPhone = await phoneHash(phone);
       await runTransaction(db, async transaction => {
         const freshSnap = await transaction.get(productRef);
         const fresh = normalizeProduct(productRef.id, freshSnap.data());
@@ -1544,8 +1634,32 @@ async function initProductDetail() {
       location.href = `order-success.html?id=${orderId}`;
     } catch (error) {
       alert(error.message);
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = "確認送出預購";
+      }
     }
   });
+}
+
+function updateOrderConfirmation(formElement, product, quantity) {
+  const form = new FormData(formElement);
+  const panel = $("#orderConfirmPanel", formElement);
+  if (!panel) return;
+  panel.hidden = false;
+  $("#orderConfirmName", panel).textContent = form.get("customerName").trim() || "-";
+  $("#orderConfirmPhone", panel).textContent = form.get("phone").trim() || "-";
+  $("#orderConfirmQuantity", panel).textContent = String(quantity || 1);
+  $("#orderConfirmTotal", panel).textContent = money(Number(product.price || 0) * Number(quantity || 1));
+}
+
+function resetOrderConfirmation(formElement) {
+  if (!formElement) return;
+  formElement.dataset.confirmed = "false";
+  const panel = $("#orderConfirmPanel", formElement);
+  if (panel) panel.hidden = true;
+  const submitButton = $("#orderSubmitBtn", formElement);
+  if (submitButton && !submitButton.disabled) submitButton.textContent = "確認預訂內容";
 }
 
 function initOrderQuantityControls({ unitPrice, maxQuantity = Infinity } = {}) {
@@ -1572,9 +1686,13 @@ function initOrderQuantityControls({ unitPrice, maxQuantity = Infinity } = {}) {
       const direction = button.dataset.quantityAction === "increase" ? 1 : -1;
       input.value = String(clampQuantity(Number(input.value || 1) + direction));
       updateTotal();
+      resetOrderConfirmation(form);
     });
   });
-  input.addEventListener("input", updateTotal);
+  input.addEventListener("input", () => {
+    updateTotal();
+    resetOrderConfirmation(form);
+  });
   input.addEventListener("blur", updateTotal);
   updateTotal();
 }

@@ -28,6 +28,10 @@ body {
   line-height: 1.5;
 }
 
+body.modal-lock {
+  overflow: hidden;
+}
+
 main {
   padding-bottom: 34px;
 }
@@ -1530,6 +1534,56 @@ textarea {
   font-size: 18px;
 }
 
+.purchase-brief {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #fed7aa;
+  border-radius: var(--radius);
+  background: #fff7ed;
+}
+
+.purchase-brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.purchase-brief-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.purchase-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.purchase-brief-grid > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #f5e4cf;
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.purchase-brief-grid span,
+.purchase-brief-grid small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.purchase-brief-grid strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
 .stock-progress {
   display: grid;
   gap: 8px;
@@ -1825,6 +1879,82 @@ textarea {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+.checkout-confirm-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #fed7aa;
+  border-radius: var(--radius);
+  background: #fff7ed;
+  box-shadow: 0 8px 18px rgba(154, 88, 32, 0.08);
+}
+
+.checkout-confirm-panel[hidden] {
+  display: none;
+}
+
+.checkout-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.checkout-confirm-head div {
+  display: grid;
+  gap: 2px;
+}
+
+.checkout-confirm-head span:first-child,
+.checkout-confirm-grid span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.checkout-confirm-head strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.checkout-confirm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.checkout-confirm-grid > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #f5e4cf;
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.checkout-confirm-grid strong {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.checkout-confirm-panel p {
+  margin: 0;
+  color: #9a5a1f;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.order-submit-button {
+  position: sticky;
+  bottom: -18px;
+  z-index: 3;
+  box-shadow:
+    0 -12px 18px rgba(255, 255, 255, 0.92),
+    0 10px 22px rgba(249, 115, 22, 0.18);
 }
 
 .success-panel {
@@ -2359,7 +2489,7 @@ tbody tr:hover {
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 120;
   display: none;
   align-items: end;
   background: rgba(15, 23, 42, 0.36);
@@ -2755,6 +2885,16 @@ tbody tr:hover {
   }
 
   .product-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .purchase-brief-head,
+  .checkout-confirm-head {
+    flex-direction: column;
+  }
+
+  .purchase-brief-grid,
+  .checkout-confirm-grid {
     grid-template-columns: 1fr;
   }
 
