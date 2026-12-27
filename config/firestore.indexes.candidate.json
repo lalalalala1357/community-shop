@@ -1,0 +1,124 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "paymentStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "paymentStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "storeId",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "orderRequests",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "orderAccess",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "orderCounters",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "commerceRateLimits",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "wishVotes",
+      "fieldPath": "*",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "products",
+      "fieldPath": "imageUrl",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "products",
+      "fieldPath": "imageUrls",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "productImages",
+      "fieldPath": "imageUrls",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "commerceRateLimits",
+      "fieldPath": "expiresAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "wishes",
+      "fieldPath": "imageUrl",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "publicWishes",
+      "fieldPath": "imageUrl",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "orders",
+      "fieldPath": "note",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "orders",
+      "fieldPath": "adminNote",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "orders",
+      "fieldPath": "lineId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "wishes",
+      "fieldPath": "description",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "products",
+      "fieldPath": "description",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "wishTitles",
+      "fieldPath": "*",
+      "indexes": []
+    }
+  ]
+}

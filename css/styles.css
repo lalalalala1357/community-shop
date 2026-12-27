@@ -28,6 +28,24 @@ body {
   line-height: 1.5;
 }
 
+.store-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  border-top: 1px solid var(--border, #e5e7eb);
+  padding-top: 24px;
+  padding-bottom: 28px;
+  margin-top: 32px;
+  font-size: 14px;
+}
+.store-information { padding-top: 28px; }
+.store-info-section { border-bottom: 1px solid var(--border, #e5e7eb); padding: 20px 0; }
+.store-info-section h2 { font-size: 20px; }
+.store-info-section p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.store-info-section details { padding: 12px 0; }
+.store-policy-notice { margin: 16px 0; line-height: 1.7; }
+
 body.modal-lock {
   overflow: hidden;
 }
@@ -2925,16 +2943,18 @@ tbody tr:hover {
   }
 
   body[data-page="product"] main {
-    padding-bottom: 86px;
+    padding-bottom: calc(var(--product-actions-height, 180px) + 24px);
   }
 
   body[data-page="product"] .product-action-row {
-    position: sticky;
+    position: fixed;
     bottom: calc(58px + env(safe-area-inset-bottom));
-    z-index: 12;
+    left: 12px;
+    right: 12px;
+    z-index: 35;
     grid-template-columns: 1fr;
     gap: 8px;
-    margin: 14px -4px 0;
+    margin: 0;
     padding: 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -3039,4 +3059,14 @@ tbody tr:hover {
   .admin-wish-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+.commerce-status { grid-column: 1 / -1; margin: 16px 0; border-left: 4px solid var(--primary, #fb923c); }
+.commerce-status[hidden] { display: none; }
+
+/* Long category names must remain inside narrow mobile viewports. */
+.category-filter .chip {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

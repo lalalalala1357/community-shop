@@ -2,9 +2,11 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>訂單查詢｜社區團購站</title>
-  <link rel="stylesheet" href="css/styles.css?v=20260729a">
+  <link rel="stylesheet" href="css/styles.css?v=20261226cash">
+  <link rel="stylesheet" href="css/retail.css?v=20261226cash">
 </head>
 <body data-page="search">
   <div class="app-shell">
@@ -30,6 +32,11 @@
           <label>訂單編號</label>
           <input name="orderId" placeholder="O202606200001">
         </div>
+        <div class="field">
+          <label for="orderAccessCode">訂單查詢碼</label>
+          <input id="orderAccessCode" name="accessCode" autocomplete="off" placeholder="下單成功時提供的私密查詢碼">
+        </div>
+        <p class="meta">手機可查此裝置已保存的訂單；跨裝置請輸入訂單編號與查詢碼。舊訂單請向店家確認身分後取得查詢碼。</p>
         <button class="btn" type="submit">查詢訂單</button>
       </form>
       <div class="segmented" aria-label="訂單分類">
@@ -53,6 +60,6 @@
       <a class="active" href="order-search.html">查詢</a>
     </nav>
   </div>
-  <script type="module" src="js/app.js?v=20260729a"></script>
+  <script type="module" src="js/app.js?v=20261226cash"></script>
 </body>
 </html>

@@ -1,0 +1,57 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { initializeApp, deleteApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { createCommerce } from '../../functions/src/commerce.js';
+
+if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8088') throw new Error('Recovery rehearsal only permits the fixed demo Emulator.');
+const projectId = 'demo-community-shop';
+const app = initializeApp({ projectId }, 'rc3-recovery'); const db = getFirestore(app);
+const now = () => new Date('2026-10-13T05:00:00Z');
+const service = createCommerce(db, { now, voterKey: 'rc3-synthetic-restore-key' });
+const admin = { uid: 'rc3-owner', token: { admin: true } };
+let env;
+before(async () => { env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } }); await env.clearFirestore(); });
+after(async () => { await env.cleanup(); await db.terminate(); await deleteApp(app); });
+
+test('isolated logical restore preserves IDs, lookup credentials, cash/refund audit, wishes and fail-closed maintenance', async () => {
+  await db.doc('commerceRuntime/checkout').set({ acceptingOrders: true });
+  await db.doc('products/recovery').set({ name: 'SYNTHETIC RECOVERY', price: 100, isActive: true, stockLimit: 20, soldCount: 0 });
+  const accessToken = randomBytes(32).toString('base64url');
+  const input = { productId: 'recovery', requestId: 'rc3-restore-order', accessToken, quantity: 2, customerName: 'SYNTHETIC', phone: '0900000001' };
+  const { orderId } = await service.createOrder(input);
+  await service.updateOrder({ orderId, expectedVersion: 1, patch: { status: '可取貨' } }, admin);
+  await service.updateOrder({ orderId, expectedVersion: 2, operation: 'cashPickup', requestId: 'restore-cash', cashTendered: 500, confirmCashReceived: true }, admin);
+  await service.updateOrder({ orderId, expectedVersion: 3, patch: { status: '已取消' } }, admin);
+  await service.updateOrder({ orderId, expectedVersion: 4, operation: 'cashRefund', requestId: 'restore-refund', confirmCashReturned: true }, admin);
+  await service.createWish({ requestId: 'restore-wish', title: 'SYNTHETIC WISH', customerName: 'SYNTHETIC', phone: '0900000001' });
+  await service.voteWish({ wishId: 'restore-wish', phone: '0900000002' });
+  await db.doc('commerceRuntime/checkout').set({ acceptingOrders: false });
+  // Logical snapshot of the stopped, synthetic demo; not a managed cloud backup format.
+  const snapshot = [];
+  for (const collection of await db.listCollections()) for (const row of (await collection.get()).docs) snapshot.push({ path: row.ref.path, data: row.data() });
+  await env.clearFirestore();
+  assert.equal((await service.commerceStatus()).acceptingOrders, false);
+  for (const row of snapshot) await db.doc(row.path).create(row.data);
+  const restored = (await db.doc(`orders/${orderId}`).get()).data();
+  assert.equal(restored.version, 5); assert.equal(restored.paidAmount, 200); assert.equal(restored.refundAmount, 200);
+  assert.equal((await db.doc(`orderAudit/${restored.paymentAuditId}`).get()).data().amount, 200);
+  assert.equal((await db.doc(`orderAudit/${restored.refundAuditId}`).get()).data().amount, 200);
+  assert.equal((await service.getOrder({ orderId, accessToken })).paymentStatus, '已退款');
+  assert.equal((await service.createOrder(input)).orderId, orderId, 'completed request replay survives closed maintenance');
+  await assert.rejects(service.createOrder({ ...input, requestId: 'new-while-closed' }), error => error.code === 'unavailable');
+  assert.equal((await db.doc('products/recovery').get()).data().soldCount, 2, 'refund alone must not restock delivered goods');
+  assert.equal(restored.stockDisposition, 'awaiting-return');
+  await service.updateOrder({ orderId, expectedVersion: 5, operation: 'restockReturn', requestId: 'restore-physical-return', reason: '核對隔離還原的實物回庫紀錄', confirmReturnReceived: true, confirmResellable: true }, admin);
+  assert.equal((await db.doc('products/recovery').get()).data().soldCount, 0);
+  assert.equal((await service.listWishes()).items.find(row => row.id === 'restore-wish').votes, 2);
+  assert.equal((await service.voteWish({ wishId: 'restore-wish', phone: '0900000002' })).alreadyVoted, true);
+  await db.doc('commerceRuntime/checkout').set({ acceptingOrders: true });
+  const next = await service.createOrder({ ...input, requestId: 'after-restore', accessToken: randomBytes(32).toString('base64url') });
+  assert.notEqual(next.orderId, orderId); assert.ok(next.orderId > orderId);
+  assert.equal((await db.doc('products/recovery').get()).data().soldCount, 2);
+  assert.equal((await db.doc(`orders/${orderId}`).get()).data().paymentAuditId, restored.paymentAuditId);
+});

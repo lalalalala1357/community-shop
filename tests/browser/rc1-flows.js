@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+
+export async function rc1Flows({ page, adminPage, customer, admin, db, wishId, orderId }) {
+  const customerUrl = path => `${customer.base}/${path}${path.includes('?') ? '&' : '?'}emulator=1`;
+  const adminUrl = path => `${admin.base}/${path}${path.includes('?') ? '&' : '?'}emulator=1`;
+  await page.goto(customerUrl('products.html'));
+  await page.locator('.product-card:not(.product-card-skeleton)').first().waitFor();
+  await page.locator('#productSearch').fill('瀏覽器測試商品');
+  await page.waitForFunction(() => document.querySelectorAll('.product-card:not(.product-card-skeleton)').length === 1);
+  for (const option of await page.locator('#productSort option').evaluateAll(nodes => nodes.map(node => node.value))) {
+    await page.locator('#productSort').selectOption(option);
+    await page.locator('#productList[aria-busy="false"]').waitFor();
+  }
+  await page.locator('#categoryFilter button').filter({ hasText: '測試' }).click();
+  await page.locator('#productList[aria-busy="false"]').waitFor();
+  assert.equal(await page.locator('.product-card:not(.product-card-skeleton)').count(), 1);
+  await page.goto(customerUrl('product.html?id=browser-product'));
+  await page.locator('#shareProductBtn').waitFor();
+  const share = await page.locator('#lineShareProductBtn').getAttribute('href');
+  assert.ok(share.includes('line.me') && share.includes('browser-product'));
+  await page.goto(customerUrl('order-detail.html?id=' + orderId) + '#key=' + 'A'.repeat(43));
+  await page.getByText(/查詢碼不正確/).waitFor();
+
+  await page.goto(customerUrl('wish.html'));
+  await page.locator('#wishForm input[name="phone"]').fill('0900000001');
+  await page.locator(`.voteWishBtn[data-id="${wishId}"]`).click();
+  await page.getByText('已幫你 +1！', { exact: true }).waitFor();
+  assert.equal((await db.doc(`wishes/${wishId}`).get()).data().votes, 2);
+
+  await adminPage.goto(adminUrl('admin-products.html'));
+  await adminPage.locator('#newProductBtn').click();
+  const form = adminPage.locator('#productForm');
+  for (const [key, value] of Object.entries({ name: 'RC1 新增商品', price: '23', spec: 'RC1 test spec', deadline: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16), pickupTime: new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 16), pickupLocation: 'Synthetic fixture only', stockLimit: '10' })) await form.locator(`[name="${key}"]`).fill(value);
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+  await form.locator('[name="images"]').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: pixel });
+  await form.locator('button').click();
+  await adminPage.locator('#productModal').waitFor({ state: 'hidden' });
+  const products = await db.collection('products').where('name', '==', 'RC1 新增商品').get();
+  assert.equal(products.size, 1);
+  const productId = products.docs[0].id;
+  assert.equal(products.docs[0].data().soldCount, 0);
+  assert.equal((await db.doc(`productImages/${productId}`).get()).data().imageUrls.length, 1);
+  await adminPage.locator(`.editProduct[data-id="${productId}"]`).click();
+  await form.waitFor();
+  // Keep a stale editor open while a real customer checkout reserves inventory.
+  await page.goto(customerUrl(`product.html?id=${productId}`));
+  await page.locator('#openOrderModalBtn').click();
+  await page.locator('#orderForm input[name="customerName"]').fill('=1+1');
+  await page.locator('#orderForm input[name="phone"]').fill('0900000002');
+  await page.locator('#orderSubmitBtn').click();
+  await page.locator('#orderConfirmPanel').waitFor({ state: 'visible' });
+  await page.locator('#orderSubmitBtn').click();
+  await page.waitForURL(/order-success\.html/);
+  const newOrderId = new URL(page.url()).searchParams.get('id');
+  await form.locator('[name="price"]').fill('24');
+  await form.locator('button').click();
+  await adminPage.locator('#productModal').waitFor({ state: 'hidden' });
+  assert.equal((await db.doc(`products/${productId}`).get()).data().soldCount, 1);
+  assert.equal((await db.doc(`orders/${newOrderId}`).get()).data().price, 23);
+  await adminPage.locator(`.editProduct[data-id="${productId}"]`).click();
+  await form.locator('[name="isActive"]').selectOption('false');
+  await form.locator('button').click();
+  await adminPage.locator('#productModal').waitFor({ state: 'hidden' });
+  assert.equal((await db.doc(`products/${productId}`).get()).data().isActive, false);
+
+  await adminPage.goto(adminUrl(`order-detail.html?id=${newOrderId}&admin=1`));
+  await adminPage.locator('#editOrderDetailBtn').click();
+  const orderForm = adminPage.locator('#orderFormAdmin');
+  await orderForm.locator('[name="paymentStatus"]').selectOption({ label: '已收款' });
+  assert.equal(await orderForm.locator('[name="paymentMethod"]').inputValue(),'現金');
+  assert.equal(await orderForm.locator('[name="paymentMethod"]').getAttribute('readonly'),'');
+  await orderForm.locator('[name="paymentAt"]').fill('2026-10-13T12:00');
+  const paymentDialogs = dialog => dialog.accept();
+  adminPage.on('dialog', paymentDialogs);
+  await Promise.all([adminPage.waitForEvent('load'), orderForm.locator('button').click()]);
+  adminPage.off('dialog', paymentDialogs);
+  await adminPage.locator('#editOrderDetailBtn').waitFor();
+  assert.equal((await db.doc(`orders/${newOrderId}`).get()).data().paidAmount, 23);
+  await db.doc(`publicOrders/${newOrderId}`).delete();
+  adminPage.once('dialog', dialog => dialog.accept());
+  await adminPage.locator('#repairOrderSummaryBtn').click();
+  await adminPage.waitForFunction(() => document.querySelector('#repairOrderSummaryBtn') !== null);
+  for (let attempt = 0; attempt < 20 && !(await db.doc(`publicOrders/${newOrderId}`).get()).exists; attempt++) await new Promise(done => setTimeout(done, 100));
+  assert.equal((await db.doc(`publicOrders/${newOrderId}`).get()).data().totalAmount, 23);
+
+  await adminPage.goto(adminUrl('admin-orders.html'));
+  await adminPage.locator('#ordersTable tr').first().waitFor();
+  await adminPage.locator('#orderFilter').fill(newOrderId);
+  assert.equal(await adminPage.locator('#ordersTable tr').count(), 1);
+  await adminPage.locator('#adminOrderSort').selectOption('oldest');
+  await adminPage.locator('#purchaseListBtn').click();
+  assert.ok((await adminPage.locator('#purchaseListBox').innerText()).includes('RC1 新增商品 x 1'));
+  const download = await Promise.all([adminPage.waitForEvent('download'), adminPage.locator('#exportCsvBtn').click()]);
+  const stream = await download[0].createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  assert.ok(Buffer.concat(chunks).toString('utf8').includes("'=1+1"));
+  await adminPage.locator('#orderCategoryFilter').selectOption({ label: 'RC1 新增商品' });
+  const dialogs = dialog => dialog.accept();
+  adminPage.on('dialog', dialogs);
+  await adminPage.locator('#markProductPickupBtn').click();
+  await adminPage.waitForFunction(() => !document.querySelector('#markProductPickupBtn').disabled);
+  assert.equal((await db.doc(`orders/${newOrderId}`).get()).data().status, '可取貨');
+  await adminPage.goto(adminUrl('admin-pickup.html'));
+  await adminPage.locator(`.confirmPickup[data-id="${newOrderId}"]`).first().click();
+  await adminPage.waitForFunction(id => !document.querySelector(`.confirmPickup[data-id="${id}"]`), newOrderId);
+  assert.equal((await db.doc(`orders/${newOrderId}`).get()).data().status, '已取貨');
+  adminPage.off('dialog', dialogs);
+
+  await adminPage.goto(adminUrl('admin-announcements.html'));
+  await adminPage.locator('#newAnnouncementBtn').click();
+  await adminPage.locator('#announcementForm [name="content"]').fill('RC1 synthetic announcement');
+  await adminPage.locator('#announcementForm button').click();
+  await adminPage.locator('#announcementModal').waitFor({ state: 'hidden' });
+  assert.equal((await db.collection('announcements').where('content', '==', 'RC1 synthetic announcement').get()).size, 1);
+
+  await adminPage.goto(adminUrl('admin-wishes.html'));
+  await adminPage.locator(`.wishDetailBtn[data-id="${wishId}"]`).click();
+  await adminPage.locator('#createProductFromWishBtn').click();
+  await adminPage.waitForURL(/admin-products\.html/);
+  await adminPage.locator('#productForm').waitFor();
+  for (const [key, value] of Object.entries({ price: '11', spec: 'Wish fixture', deadline: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16), pickupTime: new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 16), pickupLocation: 'Synthetic' })) await adminPage.locator(`#productForm [name="${key}"]`).fill(value);
+  await adminPage.locator('#productForm button').click();
+  await adminPage.locator('#productModal').waitFor({ state: 'hidden' });
+  const wish = (await db.doc(`wishes/${wishId}`).get()).data();
+  assert.equal(wish.isOpened, true);
+  assert.ok(wish.productId);
+  assert.equal((await db.doc(`products/${wish.productId}`).get()).exists, true);
+
+  await db.doc('commerceRuntime/checkout').set({ acceptingOrders: false });
+  await page.goto(customerUrl('product.html?id=browser-product'));
+  await page.locator('#commerceStatus').filter({ hasText: '暫停' }).waitFor();
+  await page.locator('#openOrderModalBtn').waitFor();
+  assert.equal(await page.locator('#openOrderModalBtn').isDisabled(), true);
+  await adminPage.goto(adminUrl('admin.html'));
+  await adminPage.locator('#commerceStatus').filter({ hasText: '暫停' }).waitFor();
+  await adminPage.locator('#recentOrdersList .dashboard-list-item').first().waitFor();
+  await db.doc('commerceRuntime/checkout').set({ acceptingOrders: true });
+  console.log('RC1 browser flows passed: search/category/sort/share, invalid token, vote, image CRUD/stale editor stock, payment, filters/CSV/purchase, batch/pickup, announcement, wish-to-product, maintenance UI.');
+}

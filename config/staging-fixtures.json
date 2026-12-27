@@ -1,0 +1,8 @@
+{
+  "products": {
+    "rc1-fixture": { "name": "STAGING synthetic product", "spec": "test only", "category": "STAGING", "price": 13, "stockLimit": 100, "stockUnlimited": false, "soldCount": 0, "isActive": true, "pickupLocation": "Synthetic test location" }
+  },
+  "announcements": {
+    "rc1-fixture": { "content": "STAGING TEST ONLY", "isActive": true }
+  }
+}

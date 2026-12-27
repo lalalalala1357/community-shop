@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,rm}from'node:fs/promises';import{tmpdir}from'node:os';import{resolve}from'node:path';import{createPreviewGateway}from'../../scripts/mobile-preview/gateway.mjs';
+test('private preview denies unauthenticated assets/API, protects the secret cookie, enforces origin and expiry',async()=>{
+ const folder=await mkdtemp(resolve(tmpdir(),'mobile-gateway-'));await mkdir(resolve(folder,'customer'));await writeFile(resolve(folder,'customer/index.html'),'<h1>fixture</h1>');
+ let now=1000;const state={projectId:'demo-community-shop-mobile',secret:'a'.repeat(43),expiresAt:2000,release:folder,adminEmail:'demo@example.test',adminPassword:'synthetic',ports:{functions:1,auth:2,firestore:3},functions:['retail']};const server=createPreviewGateway(state,{now:()=>now});await new Promise(done=>server.listen(0,'127.0.0.1',done));const base=`http://127.0.0.1:${server.address().port}`;
+ try{
+  assert.equal((await fetch(base+'/')).status,200);for(const path of ['/index.html','/js/firebase.js','/api/functions/retail','/preview-help.html'])assert.equal((await fetch(base+path)).status,403);
+  const unlocked=await fetch(base+'/_preview/unlock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:state.secret})});assert.equal(unlocked.status,204);const cookie=unlocked.headers.get('set-cookie');assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Strict/);
+  const headers={cookie:cookie.split(';')[0]};assert.equal((await fetch(base+'/index.html',{headers})).status,200);assert.equal((await fetch(base+'/preview-help.html',{headers})).status,200);assert.equal((await fetch(base+'/.git/config',{headers})).status,404);assert.equal((await fetch(base+'/api/auth/emulator/v1/projects/demo/accounts',{headers})).status,404);assert.equal((await fetch(base+'/api/functions/projectWish',{method:'POST',headers})).status,404);
+  assert.equal((await fetch(base+'/index.html',{headers:{...headers,origin:'https://evil.example'}})).status,403);assert.equal((await fetch(base+'/google.firestore.v1.Firestore/Listen/channel?database=projects/other/databases/(default)',{headers})).status,403);
+  now=3000;assert.equal((await fetch(base+'/index.html',{headers})).status,410);
+ }finally{await new Promise(done=>server.close(done));await rm(folder,{recursive:true,force:true});}
+});

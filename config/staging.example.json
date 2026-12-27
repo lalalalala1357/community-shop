@@ -1,0 +1,11 @@
+{
+  "environment": "staging",
+  "firebase": { "projectId": "", "apiKey": "", "authDomain": "", "appId": "" },
+  "region": "",
+  "firestoreLocation": "",
+  "appCheckSiteKey": "",
+  "customerOrigin": "",
+  "customerBaseUrl": "",
+  "adminOrigin": "",
+  "adminUid": ""
+}

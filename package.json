@@ -1,0 +1,27 @@
+{
+  "name": "community-shop",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "functions"
+  ],
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "test:integration": "node scripts/emulators.js exec --project demo-community-shop --only firestore,auth 'node --test --test-concurrency=1 tests/integration/*.test.js'",
+    "test:callable": "node scripts/emulators.js exec --project demo-community-shop --only firestore,auth,functions 'node --test tests/callable/*.test.js'",
+    "test:browser": "node scripts/emulators.js exec --project demo-community-shop --only firestore,auth,functions 'node tests/browser/regression.js'",
+    "test:release": "node scripts/emulators.js exec --project demo-community-shop --only firestore 'node scripts/local-release-check.js'",
+    "check": "node scripts/check-syntax.js",
+    "emulators": "node scripts/emulators.js start --project demo-community-shop --only firestore,auth,functions",
+    "serve": "node scripts/serve-local.js",
+    "build": "node scripts/build-release.js",
+    "test:contracts": "node scripts/check-contracts.js",
+    "verify:release": "node scripts/verify-release.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^15.0.0",
+    "playwright": "^1.64.0"
+  }
+}
