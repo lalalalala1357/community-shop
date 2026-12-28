@@ -1,4 +1,4 @@
-import { existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync,openSync } from 'node:fs';
+import { existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync,openSync,cpSync } from 'node:fs';
 import { resolve,dirname,delimiter } from 'node:path';
 import { fileURLToPath,pathToFileURL } from 'node:url';
 import { spawn,spawnSync } from 'node:child_process';
@@ -34,6 +34,21 @@ async function prepare(){
  }
  save(state);return state;
 }
+function refreshInterface(state, admin) {
+ if(!admin || !existsSync(resolve(admin,'admin-workspace.html'))) throw Error('ADMIN_WORKSPACE must point to the paired admin checkout.');
+ const runtimeFiles=new Set(['firebase.js','firebase-config.js','commerce-config.js','commerce-api.js']);
+ for(const [name,source] of [['customer',root],['admin',admin]]) {
+  const base=resolve(state.release,name);
+  for(const dir of ['js','css','assets']) if(existsSync(resolve(source,dir))) cpSync(resolve(source,dir),resolve(base,dir),{recursive:true,filter:path=>!runtimeFiles.has(path.split('/').at(-1))});
+  writeFileSync(resolve(base,'js/mobile-preview-banner.js'),`const bar=document.createElement('div');bar.className='private-preview-banner';bar.innerHTML='<span>私人試用・請勿填真實資料</span><a href="/preview-help.html">切換角色／帳密</a>';document.body.prepend(bar);`);
+  for(const file of readdirSync(source).filter(file=>file.endsWith('.html'))) {
+   let html=readFileSync(resolve(source,file),'utf8');
+   html=html.replace('</head>','<meta name="robots" content="noindex,nofollow"><style>.private-preview-banner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px;background:#e8eee9;color:#355543;font:12px/1.5 system-ui}.private-preview-banner a{color:#355543;text-decoration:underline;padding:4px}.topbar,.header{position:static!important}</style></head>').replace('</body>','<script type="module" src="js/mobile-preview-banner.js"></script></body>');
+   writeFileSync(resolve(base,file),html);
+  }
+ }
+ writeFileSync(resolve(folder,'ui-refresh.json'),JSON.stringify({updatedAt:new Date().toISOString(),projectId:state.projectId,interfaceOnly:true,credentialsChanged:false,productionDataChanged:false},null,2));
+}
 async function seed(state){
  process.env.FIRESTORE_EMULATOR_HOST=`127.0.0.1:${state.ports.firestore}`;process.env.FIREBASE_AUTH_EMULATOR_HOST=`127.0.0.1:${state.ports.auth}`;
  const require=createRequire(resolve(root,'package.json'));const {initializeApp,deleteApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth');const app=initializeApp({projectId},'mobile-preview-seed'),db=getFirestore(app);
@@ -51,6 +66,7 @@ async function seed(state){
  await db.terminate();await deleteApp(app);
 }
 if(command==='prepare'){await prepare();console.log('Private mobile bundle prepared.');}
+else if(command==='refresh-ui'){refreshInterface(readState(),process.env.ADMIN_WORKSPACE);console.log('Private preview interface refreshed. Existing isolated data and credentials preserved.');}
 else if(command==='serve'){const state=readState();createPreviewGateway(state).listen(state.ports.gateway,'127.0.0.1',()=>console.log('Private mobile gateway ready.'));}
 else if(command==='seed'){await seed(readState());console.log('Isolated synthetic mobile fixtures ready.');}
 else if(command==='start'){

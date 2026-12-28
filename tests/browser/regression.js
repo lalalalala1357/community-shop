@@ -75,6 +75,7 @@ try {
   assert.equal((await db.doc(`orders/${orderId}`).get()).data().totalAmount, 42);
   await page.screenshot({ path: 'test-results/order-success-desktop.png', fullPage: true, animations: 'disabled' });
   await page.goto(`${customer.base}/order-search.html?emulator=1`);
+  await page.locator('[data-search-mode="code"]').click();
   await page.locator('input[name="orderId"]').fill(orderId);
   await page.locator('input[name="accessCode"]').fill(accessToken);
   await page.locator('#searchForm button[type="submit"]').click();
@@ -86,7 +87,7 @@ try {
   await adminPage.goto(`${admin.base}/admin-login.html?emulator=1`);
   await adminPage.locator('input[name="email"]').fill('browser-admin@example.test');
   await adminPage.locator('input[name="password"]').fill('isolated-demo-only-password');
-  await adminPage.locator('#loginForm button').click();
+  await adminPage.locator('#loginForm button[type="submit"]').click();
   await adminPage.waitForURL(/admin-workspace\.html/);
   await adminPage.goto(`${admin.base}/admin.html?emulator=1`);
   await adminPage.locator('#recentOrdersList .dashboard-list-item').waitFor();
@@ -162,7 +163,7 @@ try {
       await page.locator('main').waitFor();
       if (route.startsWith('product.html')) await page.locator('#openOrderModalBtn').waitFor();
       if (route === 'products.html') await page.locator('.product-card:not(.product-card-skeleton)').first().waitFor();
-      if (route === 'index.html') await page.locator('.rank-card').first().waitFor();
+      if (route === 'index.html') await page.locator('#latestProductList .product-card:not(.product-card-skeleton)').first().waitFor();
       if (route === 'wish.html') await page.locator('.wish-card').first().waitFor();
       const overflowing = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       if (overflowing) {

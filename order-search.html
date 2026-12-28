@@ -5,9 +5,9 @@
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>訂單查詢｜社區團購站</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261226cash">
-  <link rel="stylesheet" href="css/retail.css?v=20261226cash">
-</head>
+  <link rel="stylesheet" href="css/styles.css?v=20261228ui">
+  <link rel="stylesheet" href="css/retail.css?v=20261228ui">
+<link rel="stylesheet" href="css/experience.css?v=20261228ui"></head>
 <body data-page="search">
   <div class="app-shell">
     <header class="topbar">
@@ -22,21 +22,21 @@
       </div>
     </header>
     <main class="container">
-      <h1>訂單查詢</h1>
-      <form class="form card card-body search-form" id="searchForm">
+      <div class="checkout-heading"><h1>我的訂單</h1><p class="muted">看看商品準備好了沒，或查詢取貨資訊。</p></div>
+      <form class="form card card-body search-form" id="searchForm"><div class="search-mode-switch" aria-label="查詢方式"><button type="button" data-search-mode="phone" aria-pressed="true">用手機查詢</button><button type="button" data-search-mode="code" aria-pressed="false">用訂單查詢碼</button></div>
         <div class="field">
-          <label>手機號碼</label>
-          <input name="phone" inputmode="tel" placeholder="0912345678">
+          <label for="searchPhone">下單時的手機號碼</label>
+          <input id="searchPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09 開頭，共 10 碼"><p class="search-hint">查詢這支手機／瀏覽器已保存的訂單，不用登入。</p>
         </div>
         <div class="field">
-          <label>訂單編號</label>
-          <input name="orderId" placeholder="O202606200001">
+          <label for="searchOrderId">訂單編號</label>
+          <input id="searchOrderId" name="orderId" placeholder="下單成功時提供的編號">
         </div>
         <div class="field">
           <label for="orderAccessCode">訂單查詢碼</label>
           <input id="orderAccessCode" name="accessCode" autocomplete="off" placeholder="下單成功時提供的私密查詢碼">
         </div>
-        <p class="meta">手機可查此裝置已保存的訂單；跨裝置請輸入訂單編號與查詢碼。舊訂單請向店家確認身分後取得查詢碼。</p>
+        <p class="meta">換手機查詢請使用訂單編號與查詢碼；找不到查詢碼時，請聯絡店家協助。</p>
         <button class="btn" type="submit">查詢訂單</button>
       </form>
       <div class="segmented" aria-label="訂單分類">
@@ -60,6 +60,6 @@
       <a class="active" href="order-search.html">查詢</a>
     </nav>
   </div>
-  <script type="module" src="js/app.js?v=20261226cash"></script>
+  <script type="module" src="js/app.js?v=20261228ui"></script>
 </body>
 </html>

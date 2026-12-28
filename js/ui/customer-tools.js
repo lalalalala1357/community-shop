@@ -1,3 +1,4 @@
+import { updateShopNavigation } from './shop-shell.js';
 import { auth, db, doc, getDoc } from '../firebase.js';
 import { retailCall, safeMutation, escape as e, moneyMinor } from '../services/retail-api.js';
 import { addCart, readCart } from '../services/cart-client.js';
@@ -9,21 +10,21 @@ function feedback(message) {
   if (!node) { node = document.createElement('p'); node.id = 'customerToolsNotice'; node.className = 'notice'; node.setAttribute('role', 'status'); document.querySelector('main')?.prepend(node); }
   node.textContent = message;
 }
-function addNavigation() {
-  const nav = document.querySelector('.header .nav, header .nav, .nav');
-  if (nav && !document.querySelector('[data-cart-link]')) {
-    const cart = document.createElement('a'); cart.href = shopHref('cart.html'); cart.dataset.cartLink = 'true'; cart.textContent = '購物車'; nav.append(cart);
-    const account = document.createElement('a'); account.href = shopHref('account.html'); account.textContent = '會員'; nav.append(account);
-  }
-  try { document.querySelectorAll('[data-cart-link]').forEach(link => { link.textContent = `購物車 ${readCart().reduce((sum, line) => sum + line.quantity, 0) || ''}`.trim(); }); } catch {}
+function addNavigation() { updateShopNavigation(); }
+let toastTimer;
+function cartFeedback() {
+  document.querySelector('#cartAddedToast')?.remove(); clearTimeout(toastTimer);
+  const node = document.createElement('div'); node.id = 'cartAddedToast'; node.className = 'customer-toast'; node.setAttribute('role', 'status');
+  node.innerHTML = `<span>已加入購物車</span><a href="${shopHref('cart.html')}">查看購物車 →</a>`;
+  document.body.append(node); toastTimer = setTimeout(() => node.remove(), 4500);
 }
 async function productTools(product) {
   const root = document.querySelector('#productDetail'); if (!root || root.querySelector('#productExtras')) return;
   const tools = document.createElement('section'); tools.id = 'productExtras'; tools.className = 'card card-body retail-stack';
-  tools.innerHTML = '<h2>一起挑選</h2><p>同一取貨批次的商品可放入購物車一起預訂，付款仍為到店現金。</p><div class="pill-row"><button class="btn secondary" id="addProductToCart" type="button">加入購物車</button><button class="btn secondary" id="favoriteProduct" type="button">收藏商品</button></div><div id="variantOptions"></div>';
+  tools.innerHTML = `<div class="product-extras-actions"><a class="btn secondary inline" href="${shopHref('cart.html')}">查看購物車</a><button class="btn secondary inline" id="favoriteProduct" type="button">收藏商品</button><a class="section-more" href="${shopHref('products.html')}">繼續逛商品</a></div><div id="variantOptions"></div>`;
   root.append(tools);
-  tools.querySelector('#addProductToCart').addEventListener('click', () => {
-    try { if (product.isActive === false || product.archivedAt) throw new Error('此商品目前未上架'); addCart(product, Number(document.querySelector('#orderQuantity')?.value || 1)); addNavigation(); feedback('已加入購物車，可繼續挑選同批次商品。'); }
+  root.querySelector('#addProductToCart')?.addEventListener('click', () => {
+    try { if (product.isActive === false || product.archivedAt) throw new Error('此商品目前未上架'); addCart(product, Number(document.querySelector('#orderQuantity')?.value || 1)); addNavigation(); cartFeedback(); }
     catch (error) { feedback(error.message); }
   });
   tools.querySelector('#favoriteProduct').addEventListener('click', async () => {

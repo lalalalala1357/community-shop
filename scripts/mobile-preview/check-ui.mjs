@@ -1,0 +1,93 @@
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const folder = resolve(root, 'test-results/mobile-preview-20261227');
+const state = JSON.parse(readFileSync(resolve(folder, 'private-state.json'), 'utf8'));
+const base = process.env.MOBILE_PREVIEW_LOCAL_ONLY === '1' ? 'http://127.0.0.1:4187' : readFileSync(resolve(folder, 'tunnel.log'), 'utf8').match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0];
+assert.ok(base);
+const require = createRequire(resolve(root, 'package.json')), { chromium } = require('playwright');
+const browser = await chromium.launch({ headless: true, ...(existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') ? { executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' } : {}) });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'zh-TW', timezoneId: 'Asia/Taipei' });
+const errors = [], checks = [];
+await context.route(/https:\/\/(?:firestore|identitytoolkit|securetoken)\.googleapis\.com\//, route => { errors.push('Production Firebase request blocked'); return route.abort(); });
+await context.route(/https:\/\/[^/]+\.(?:cloudfunctions\.net|run\.app)\//, route => { errors.push('Production Functions request blocked'); return route.abort(); });
+context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
+const page = await context.newPage(); page.setDefaultTimeout(30000);
+const shots = resolve(root, 'test-results/ui-experience-20261228'); mkdirSync(shots, { recursive: true });
+const shot = name => page.screenshot({ path: resolve(shots, name + '.png'), fullPage: true, animations: 'disabled' });
+const overflow = async name => { assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, name); checks.push(name); };
+try {
+  await page.goto(base + '/#preview=' + state.secret); await page.waitForURL(/preview-help/);
+  await page.goto(base + '/index.html'); await page.locator('#latestProductList .product-card:not(.product-card-skeleton)').first().waitFor();
+  assert.equal(await page.locator('.bottom-nav [data-cart-link]').count(), 1);
+  await shot('customer-home-mobile');
+  await page.goto(base + '/product.html?id=demo-apple'); await page.locator('#addProductToCart').click();
+  await page.locator('#cartAddedToast').waitFor();
+  assert.equal(await page.locator('.bottom-nav [data-cart-count]').innerText(), '1');
+  await shot('customer-product-mobile');
+  await page.goto(base + '/cart.html');
+  await page.locator('[name="customerName"]').fill('介面測試客人'); await page.locator('[name="phone"]').fill('0900000001');
+  await page.locator('[data-cart-step][data-delta="1"]').click();
+  assert.equal(await page.locator('[name="customerName"]').inputValue(), '介面測試客人');
+  assert.equal(await page.locator('[data-cart-quantity]').inputValue(), '2');
+  await page.locator('[name="agree"]').check(); await page.locator('#cartSubmit').click();
+  await page.locator('#cartSubmit').filter({ hasText: '確認送出現金預訂' }).waitFor();
+  assert.match(await page.locator('#cartQuote').innerText(), /NT\$ 240/);
+  await shot('customer-checkout-mobile');
+  await page.locator('[name="customerName"]').fill('更新後姓名');
+  assert.equal(await page.locator('#cartQuote').innerText(), '');
+  assert.equal(await page.locator('#cartSubmit').innerText(), '確認預訂內容');
+  checks.push('cart quantity keeps draft; quote invalidates after edit');
+  await page.goto(base + '/order-search.html');
+  await page.locator('[data-search-mode="code"]').click();
+  assert.equal(await page.locator('[name="orderId"]').isVisible(), true);
+  assert.equal(await page.locator('[name="phone"]').isVisible(), false);
+  await page.locator('[data-search-mode="phone"]').click();
+  assert.equal(await page.locator('[name="orderId"]').isDisabled(), true);
+  await shot('customer-orders-mobile'); checks.push('separate lookup methods');
+  await page.goto(base + '/admin/admin-login.html');
+  await page.locator('[name="email"]').fill(state.adminEmail); await page.locator('[name="password"]').fill(state.adminPassword);
+  await page.locator('#showPassword').click(); assert.equal(await page.locator('[name="password"]').getAttribute('type'), 'text');
+  await page.locator('#showPassword').click();
+  await page.locator('#loginForm [type="submit"]').click(); await page.waitForURL(/admin-workspace/);
+  await page.locator('.retail-record').first().waitFor();
+  assert.equal(await page.locator('.workspace-more').getAttribute('open'), null);
+  assert.equal(await page.locator('.workspace-primary-nav [data-tab]').count(), 4);
+  await shot('owner-orders-mobile');
+  await page.locator('[data-order-status="可取貨"]').click(); await page.locator('.retail-record').first().waitFor();
+  for (const badge of await page.locator('.retail-record .order-badges').all()) assert.match(await badge.innerText(), /可取貨/);
+  await page.locator('.retail-record [data-action="order"]').first().click();
+  assert.equal(await page.locator('#retail-operation').inputValue(), 'pickup');
+  assert.match(await page.locator('#retailDialogForm [type="submit"]').innerText(), /收款與交貨/);
+  await page.locator('#retail-cashTendered').fill('500');
+  assert.match(await page.locator('#cashPreview').innerText(), /找零/);
+  await shot('owner-cash-mobile');
+  await page.locator('[data-close-dialog]').click(); checks.push('server status filter and safe pickup default');
+  await page.locator('[data-tab="products"]').click(); await page.locator('#workspaceNew').click();
+  await page.locator('#retail-name').waitFor();
+  assert.equal(await page.locator('#retail-sku').isVisible(), false);
+  await page.locator('#retailDialog details summary').click(); assert.equal(await page.locator('#retail-sku').isVisible(), true);
+  await page.locator('[data-close-dialog]').click();
+  await page.locator('.workspace-more summary').click(); await page.locator('[data-tab="settings"]').click();
+  await page.locator('#retail-name').waitFor(); assert.equal(await page.locator('#workspaceSearchForm').isVisible(), false);
+  await page.locator('[data-tab="orders"]').click(); checks.push('primary navigation and grouped settings');
+  for (const width of [360, 390, 820, 1365]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['index.html', 'products.html', 'product.html?id=demo-apple', 'cart.html', 'order-search.html', 'account.html', 'admin/admin-workspace.html', 'admin/admin-login.html']) {
+      await page.goto(base + '/' + path); await page.locator('main').waitFor();
+      if (path.includes('admin-workspace')) await page.locator('#workspaceContent').waitFor();
+      if (path.includes('product.html?')) await page.locator('#addProductToCart').waitFor();
+      if (path === 'cart.html') await page.locator('#cartCheckout').waitFor();
+      await overflow(path + ' width=' + width);
+      if (width === 1365 && ['index.html', 'cart.html', 'admin/admin-workspace.html'].includes(path)) await shot(path.startsWith('admin/') ? 'owner-desktop' : path === 'cart.html' ? 'customer-checkout-desktop' : 'customer-home-desktop');
+    }
+  }
+  assert.deepEqual(errors, []);
+  writeFileSync(resolve(shots, 'verification.json'), JSON.stringify({ checkedAt: new Date().toISOString(), base, checks, pageErrors: errors, productionFirebaseRequests: 0 }, null, 2));
+  console.log(JSON.stringify({ verified: true, checks: checks.length, responsivePages: 32, productionFirebaseRequests: 0 }));
+} catch (error) { await shot('failure').catch(() => {}); console.log(JSON.stringify({ failure: error.message, page: page.url().split('#')[0], errors })); throw error; }
+finally { await context.close(); await browser.close(); }

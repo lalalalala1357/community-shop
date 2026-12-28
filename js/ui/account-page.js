@@ -1,4 +1,5 @@
 import './commerce-status.js';
+import './shop-shell.js';
 import { auth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from '../firebase.js';
 import { retailCall, escape as e, moneyMinor, safeMutation } from '../services/retail-api.js';
 import { currentStore, loadProfile, shopHref } from '../services/site-context.js';

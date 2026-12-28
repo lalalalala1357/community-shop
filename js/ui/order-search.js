@@ -44,6 +44,16 @@ export async function initOrderSearchPage({ normalizeOrder, findOrder, card, sor
   }
   document.querySelectorAll('.orderTab').forEach(button => button.addEventListener('click', () => { tab = button.dataset.tab; render(); }));
   sort?.addEventListener('change', () => { direction = sort.value; render(); });
+  const modeButtons = [...form.querySelectorAll('[data-search-mode]')];
+  function switchMode(mode) {
+    for (const name of ['phone', 'orderId', 'accessCode']) {
+      const input = form.elements.namedItem(name), visible = mode === 'phone' ? name === 'phone' : name !== 'phone';
+      input.closest('.field').hidden = !visible; input.disabled = !visible;
+    }
+    modeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.searchMode === mode)));
+  }
+  modeButtons.forEach(button => button.addEventListener('click', () => switchMode(button.dataset.searchMode)));
+  if (modeButtons.length) switchMode('phone');
   form.addEventListener('submit', async event => {
     event.preventDefault(); if (busy) return;
     const data = new FormData(form), id = String(data.get('orderId') || '').trim();

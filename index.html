@@ -20,9 +20,9 @@
   <meta name="twitter:title" content="社區團購站｜社區團購站">
   <meta name="twitter:description" content="社區團購站整理社區團購好物，先預訂、到點取貨，簡單又安心。">
   <meta name="twitter:image" content="https://lalalalala1357.github.io/community-shop/assets/og-community-shop.svg">
-  <link rel="stylesheet" href="css/styles.css?v=20261226cash">
-  <link rel="stylesheet" href="css/retail.css?v=20261226cash">
-</head>
+  <link rel="stylesheet" href="css/styles.css?v=20261228ui">
+  <link rel="stylesheet" href="css/retail.css?v=20261228ui">
+<link rel="stylesheet" href="css/experience.css?v=20261228ui"></head>
 <body data-page="home">
   <div class="app-shell">
     <header class="topbar">
@@ -43,80 +43,19 @@
     </header>
 
     <main>
-      <section class="hero">
-        <div class="container">
-          <div class="hero-card">
-            <p class="eyebrow">本週小店選物</p>
-            <h1>今天想買點什麼好東西？</h1>
-            <p>幫大家挑好日常實用的好物，先預訂、到點取貨，簡單又安心。</p>
-            <div class="pill-row">
-              <span class="pill">社區面交</span>
-              <span class="pill">小量新鮮</span>
-              <span class="pill">每週精選</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="container spotlight-section" id="homeSpotlightSection" hidden>
-        <div id="homeSpotlight"></div>
-      </section>
-
-      <section class="container">
-        <div class="section-head">
-          <div>
-            <h2>🔥 熱門商品</h2>
-            <p>大家最近最常預訂</p>
-          </div>
-          <a class="section-more" href="products.html?filter=popular&sort=popular">查看更多</a>
-        </div>
-        <div class="grid rank-grid" id="hotProductList"></div>
-      </section>
-
+      <section class="hero"><div class="container"><div class="hero-card">
+        <p class="eyebrow">附近的好物，一起買更方便</p>
+        <h1>挑好物，到店付現。</h1>
+        <p>喜歡的先放進購物車，填姓名和手機，等店家備好就能來取貨。</p>
+        <div class="hero-actions"><a class="btn inline" href="products.html">開始逛商品 →</a><a class="btn secondary inline" href="order-search.html">查看我的訂單</a></div>
+        <div class="shopping-steps" aria-label="購物步驟"><span><strong>01 挑商品</strong>加入購物車</span><span><strong>02 留資料</strong>免註冊預訂</span><span><strong>03 到店取貨</strong>現場付現金</span></div>
+      </div></div></section>
       <section class="container home-commerce-grid">
-        <div class="home-commerce-main">
-          <div class="section-head">
-            <div>
-              <h2>最新商品</h2>
-              <p>剛上架的社區好物</p>
-            </div>
-            <a class="section-more" href="products.html?sort=latest">查看更多</a>
-          </div>
-          <div class="grid product-grid featured-grid" id="latestProductList"></div>
-        </div>
-        <div class="home-commerce-side">
-          <div class="section-head">
-            <div>
-              <h2>即將截止</h2>
-              <p>想買要快一點</p>
-            </div>
-            <a class="section-more" href="products.html?filter=ending">查看更多</a>
-          </div>
-          <div class="grid ending-grid" id="endingProductList"></div>
-        </div>
+        <div class="home-commerce-main"><div class="section-head"><div><h2>本週開團好物</h2><p>挑選喜歡的，一起帶回家。</p></div><a class="section-more" href="products.html">逛全部商品 →</a></div><div class="grid product-grid featured-grid" id="latestProductList"></div></div>
+        <div class="home-commerce-side"><div class="section-head"><div><h2>快收單了</h2><p>這三天截止，別錯過。</p></div></div><div class="grid ending-grid" id="endingProductList"></div></div>
       </section>
-
-      <section class="container reopen-section" id="homeReopenSection" hidden>
-        <div class="section-head">
-          <div>
-            <h2>最近截止，可許願再開團</h2>
-            <p>錯過也可以 +1，票數高的優先安排</p>
-          </div>
-          <a class="section-more" href="products.html?filter=reopen">查看更多</a>
-        </div>
-        <div class="grid product-grid featured-grid" id="homeReopenProductList"></div>
-      </section>
-
-      <section class="container">
-        <div class="card card-body shop-entry">
-          <div>
-            <p class="eyebrow">本週好物已上架</p>
-            <h2>去看看今天有什麼</h2>
-            <p class="muted">水果、日用品、零食與社區常備好物，都整理在商品頁。</p>
-          </div>
-          <a class="btn inline" href="products.html">逛全部商品</a>
-        </div>
-      </section>
+      <section class="container reopen-section" id="homeReopenSection" hidden><div class="section-head"><div><h2>錯過的好物，想再買？</h2><p>幫喜歡的商品 +1，讓老闆知道。</p></div><a class="section-more" href="products.html?filter=reopen">看看其他商品 →</a></div><div class="grid product-grid featured-grid" id="homeReopenProductList"></div></section>
+      <section class="container"><div class="card card-body shop-entry"><div><h2>第一次來買？</h2><p class="muted">先看看取貨地點與營業時間，有問題也可以聯絡店家。</p></div><div class="hero-actions"><a class="btn secondary inline" href="store.html">取貨與店家資訊</a><a class="section-more" href="wish.html">想買什麼？告訴老闆 →</a></div></div></section>
     </main>
 
     <nav class="bottom-nav">
@@ -126,6 +65,6 @@
       <a href="order-search.html">查詢</a>
     </nav>
   </div>
-  <script type="module" src="js/app.js?v=20261226cash"></script>
+  <script type="module" src="js/app.js?v=20261228ui"></script>
 </body>
 </html>

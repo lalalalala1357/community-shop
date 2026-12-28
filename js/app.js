@@ -1,3 +1,4 @@
+import './ui/shop-shell.js';
 import './ui/customer-tools.js';
 import { retailCall, authReady } from './services/retail-api.js';
 import { currentStore } from './services/site-context.js';
@@ -1061,12 +1062,12 @@ async function initHome() {
 function renderHomeProductSections(roots, products, allProducts = products) {
   const hotProducts = sortProducts(products, "popular").slice(0, 3);
   const latestProducts = sortProducts(products, "latest").slice(0, featuredProductLimit());
-  const endingProducts = sortProducts(products, "deadline").slice(0, 4);
+  const endingProducts = sortProducts(products.filter(product => isDeadlineSoon(product.deadline, 72)), "deadline").slice(0, 3);
   const recentProducts = recentEndedProducts(allProducts, 4);
   renderHomeSpotlight(roots.homeSpotlightSection, roots.homeSpotlight, selectSpotlightProduct(products));
   if (roots.hotProductList) roots.hotProductList.innerHTML = hotProducts.map(hotProductCard).join("") || `<div class="empty card">目前沒有熱門商品，等下一波開團。</div>`;
   if (roots.latestProductList) roots.latestProductList.innerHTML = latestProducts.map(productCard).join("") || storefrontEmptyState({ recentProducts });
-  if (roots.endingProductList) roots.endingProductList.innerHTML = endingProducts.map(endingProductCard).join("") || `<div class="empty card">目前沒有即將截止商品</div>`;
+  if (roots.endingProductList) { roots.endingProductList.innerHTML = endingProducts.map(endingProductCard).join(""); const section = roots.endingProductList.closest(".home-commerce-side"); if (section) section.hidden = !endingProducts.length; }
   renderReopenProductSection(roots.homeReopenSection, roots.homeReopenProductList, recentProducts);
 }
 
@@ -1289,25 +1290,21 @@ async function initProductDetail() {
         ${salePeriodText(product) ? `<span class="meta">${salePeriodText(product)}</span>` : ""}
       </div>
       <div class="price">${money(product.price)}</div>
-      <div class="product-metrics">
-        <div><span>已售</span><strong>${Number(product.soldCount || 0)}</strong></div>
-        <div><span>剩餘</span><strong>${isProductUnlimited(product) ? "不限量" : remaining}</strong></div>
-        ${product.deadline ? `<div><span>倒數截止</span><strong>${deadlineCountdownText(product.deadline)}</strong></div>` : ""}
+      <p class="product-spec-summary">${escapeHtml(product.spec || '')}</p>
+      <div class="purchase-facts">
+        <div><span>取貨時間</span><strong>${product.pickupTime ? dateText(product.pickupTime) : '依店家通知'}</strong></div>
+        <div><span>取貨地點</span><strong>${escapeHtml(product.pickupLocation || '請洽店家')}</strong></div>
+        <div><span>收單截止</span><strong>${product.deadline ? dateText(product.deadline) : '依店家公告'}</strong></div>
+        <div><span>付款方式</span><strong>到店付現金</strong></div>
       </div>
-      ${productPurchaseBrief(product, { canOrder, remaining })}
-      ${productStockProgress(product)}
-      <div class="product-description">${escapeHtml(product.description || "")}</div>
-      <div class="info-list">
-        <div class="info-row"><span>規格</span><strong>${escapeHtml(product.spec || "-")}</strong></div>
-        ${product.brand ? `<div class="info-row"><span>品牌</span><strong>${escapeHtml(product.brand)}</strong></div>` : ""}
+      <div class="product-description">${escapeHtml(product.description || '')}</div>
+      <details class="product-more-details"><summary>商品規格與庫存詳情</summary><div class="info-list">
+        <div class="info-row"><span>規格</span><strong>${escapeHtml(product.spec || '-')}</strong></div>
+        ${product.brand ? `<div class="info-row"><span>品牌</span><strong>${escapeHtml(product.brand)}</strong></div>` : ''}
         <div class="info-row"><span>已售數量</span><strong>${Number(product.soldCount || 0)}</strong></div>
         <div class="info-row"><span>剩餘數量</span><strong>${productRemainingText(product)}</strong></div>
-        ${product.deadline ? `<div class="info-row"><span>截單時間</span><strong>${stackedDateText(product.deadline)}</strong></div>` : ""}
-        ${product.pickupTime ? `<div class="info-row"><span>取貨時間</span><strong>${stackedDateText(product.pickupTime)}</strong></div>` : ""}
-        ${product.pickupLocation ? `<div class="info-row"><span>取貨地點</span><strong>${escapeHtml(product.pickupLocation)}</strong></div>` : ""}
-      </div>
-      ${productOrderNotice(product, { canOrder, wishable, remaining })}
-      ${shoppingPolicyNotice()}
+      </div></details>
+      <details class="product-more-details"><summary>預訂、取貨與取消說明</summary>${productOrderNotice(product, { canOrder, wishable, remaining })}${shoppingPolicyNotice()}</details>
       ${pendingOrder ? `<p class="notice">上次預訂結果尚未確認，請先確認結果，避免重複預訂。</p><button class="btn secondary" id="recoverPendingOrderBtn" type="button">確認上次預訂結果</button><button class="btn secondary" id="retryPendingOrderBtn" type="button">以原內容重試預訂</button>` : ""}
       <div class="product-action-row">
         <div class="mobile-action-summary">
@@ -1315,7 +1312,7 @@ async function initProductDetail() {
           <span>${productRemainingText(product)}${product.deadline ? ` · ${deadlineCountdownText(product.deadline)}` : ""}</span>
         </div>
         <div class="product-action-buttons product-action-buttons-share">
-          ${canOrder ? `<button class="btn product-primary-action" id="openOrderModalBtn">立即預購</button>` : (wishable ? `<a class="btn product-primary-action" href="${escapeHtml(productWishHref(product))}">想再開團</a>` : `<button class="btn product-primary-action" disabled>暫不可預訂</button>`)}
+          ${canOrder ? `<button class="btn product-primary-action" id="addProductToCart" type="button">加入購物車</button><button class="btn secondary" id="openOrderModalBtn">直接預訂這一項</button>` : (wishable ? `<a class="btn product-primary-action" href="${escapeHtml(productWishHref(product))}">想再開團</a>` : `<button class="btn product-primary-action" disabled>暫不可預訂</button>`)}
           <button class="btn secondary" id="shareProductBtn" type="button">分享商品</button>
           <a class="btn secondary line-share-btn" id="lineShareProductBtn" href="${escapeHtml(lineShareUrl(shareUrl, shareText))}" target="_blank" rel="noopener noreferrer">LINE 分享</a>
         </div>
