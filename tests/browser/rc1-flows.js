@@ -7,6 +7,7 @@ export async function rc1Flows({ page, adminPage, customer, admin, db, wishId, o
   await page.locator('.product-card:not(.product-card-skeleton)').first().waitFor();
   await page.locator('#productSearch').fill('瀏覽器測試商品');
   await page.waitForFunction(() => document.querySelectorAll('.product-card:not(.product-card-skeleton)').length === 1);
+  await page.locator('.catalog-options summary').click();
   for (const option of await page.locator('#productSort option').evaluateAll(nodes => nodes.map(node => node.value))) {
     await page.locator('#productSort').selectOption(option);
     await page.locator('#productList[aria-busy="false"]').waitFor();
@@ -15,6 +16,7 @@ export async function rc1Flows({ page, adminPage, customer, admin, db, wishId, o
   await page.locator('#productList[aria-busy="false"]').waitFor();
   assert.equal(await page.locator('.product-card:not(.product-card-skeleton)').count(), 1);
   await page.goto(customerUrl('product.html?id=browser-product'));
+  await page.locator('.product-other-tools summary').click();
   await page.locator('#shareProductBtn').waitFor();
   const share = await page.locator('#lineShareProductBtn').getAttribute('href');
   assert.ok(share.includes('line.me') && share.includes('browser-product'));
@@ -44,6 +46,7 @@ export async function rc1Flows({ page, adminPage, customer, admin, db, wishId, o
   await form.waitFor();
   // Keep a stale editor open while a real customer checkout reserves inventory.
   await page.goto(customerUrl(`product.html?id=${productId}`));
+  if (!await page.locator('#openOrderModalBtn').isVisible()) await page.locator('.product-other-tools summary').click();
   await page.locator('#openOrderModalBtn').click();
   await page.locator('#orderForm input[name="customerName"]').fill('=1+1');
   await page.locator('#orderForm input[name="phone"]').fill('0900000002');
@@ -130,7 +133,7 @@ export async function rc1Flows({ page, adminPage, customer, admin, db, wishId, o
   await db.doc('commerceRuntime/checkout').set({ acceptingOrders: false });
   await page.goto(customerUrl('product.html?id=browser-product'));
   await page.locator('#commerceStatus').filter({ hasText: '暫停' }).waitFor();
-  await page.locator('#openOrderModalBtn').waitFor();
+  await page.locator('#openOrderModalBtn').waitFor({ state: 'attached' });
   assert.equal(await page.locator('#openOrderModalBtn').isDisabled(), true);
   await adminPage.goto(adminUrl('admin.html'));
   await adminPage.locator('#commerceStatus').filter({ hasText: '暫停' }).waitFor();

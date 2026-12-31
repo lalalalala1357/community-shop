@@ -35,12 +35,13 @@ try {
   assert.equal(await page.locator('[name="customerName"]').inputValue(), '介面測試客人');
   assert.equal(await page.locator('[data-cart-quantity]').inputValue(), '2');
   await page.locator('[name="agree"]').check(); await page.locator('#cartSubmit').click();
-  await page.locator('#cartSubmit').filter({ hasText: '確認送出現金預訂' }).waitFor();
+  await page.locator('#cartSubmit').filter({ hasText: '確認送出預訂' }).waitFor();
   assert.match(await page.locator('#cartQuote').innerText(), /NT\$ 240/);
   await shot('customer-checkout-mobile');
+  await page.locator('#cartBack').click();
   await page.locator('[name="customerName"]').fill('更新後姓名');
   assert.equal(await page.locator('#cartQuote').innerText(), '');
-  assert.equal(await page.locator('#cartSubmit').innerText(), '確認預訂內容');
+  assert.equal(await page.locator('#cartSubmit').innerText(), '下一步：確認取貨與金額');
   checks.push('cart quantity keeps draft; quote invalidates after edit');
   await page.goto(base + '/order-search.html');
   await page.locator('[data-search-mode="code"]').click();
@@ -56,7 +57,7 @@ try {
   await page.locator('#loginForm [type="submit"]').click(); await page.waitForURL(/admin-workspace/);
   await page.locator('.retail-record').first().waitFor();
   assert.equal(await page.locator('.workspace-more').getAttribute('open'), null);
-  assert.equal(await page.locator('.workspace-primary-nav [data-tab]').count(), 4);
+  assert.equal(await page.locator('.workspace-primary-nav [data-tab]').count(), 2);
   await shot('owner-orders-mobile');
   await page.locator('[data-order-status="可取貨"]').click(); await page.locator('.retail-record').first().waitFor();
   for (const badge of await page.locator('.retail-record .order-badges').all()) assert.match(await badge.innerText(), /可取貨/);
@@ -64,7 +65,7 @@ try {
   assert.equal(await page.locator('#retail-operation').inputValue(), 'pickup');
   assert.match(await page.locator('#retailDialogForm [type="submit"]').innerText(), /收款與交貨/);
   await page.locator('#retail-cashTendered').fill('500');
-  assert.match(await page.locator('#cashPreview').innerText(), /找零/);
+  assert.match(await page.locator('#cashPreview').innerText(), /請找客人/);
   await shot('owner-cash-mobile');
   await page.locator('[data-close-dialog]').click(); checks.push('server status filter and safe pickup default');
   await page.locator('[data-tab="products"]').click(); await page.locator('#workspaceNew').click();

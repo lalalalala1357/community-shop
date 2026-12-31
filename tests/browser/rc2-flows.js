@@ -5,6 +5,7 @@ export async function rc2Flows({ page, adminPage, customer, admin, db }) {
   const future = new Date(Date.now() + 7 * 86400000).toISOString();
   await db.doc('products/cash-product').set({ id: 'cash-product', name: 'RC2 現金測試商品', price: 100, stockLimit: 20, soldCount: 0, isActive: true, category: '測試', deadline: future, pickupTime: future, pickupLocation: '隔離測試取貨點' });
   await page.goto(url(customer, 'product.html?id=cash-product'));
+  if (!await page.locator('#openOrderModalBtn').isVisible()) await page.locator('.product-other-tools summary').click();
   await page.locator('#openOrderModalBtn').click();
   assert.ok((await page.locator('#orderForm').innerText()).includes('到店付現'));
   await page.locator('#orderForm [name="customerName"]').fill('RC2 收現測試');
@@ -15,6 +16,7 @@ export async function rc2Flows({ page, adminPage, customer, admin, db }) {
   assert.ok((await page.locator('#orderConfirmPanel').innerText()).includes('到店取貨時支付現金'));
   await page.locator('#orderSubmitBtn').click();
   await page.waitForURL(/order-success\.html/);
+  await page.locator('.receipt-tools summary').click();
   await page.locator('#copyOrderAccessBtn').waitFor();
   const orderId = new URL(page.url()).searchParams.get('id');
   const code = await page.locator('#copyOrderAccessBtn').getAttribute('data-copy');

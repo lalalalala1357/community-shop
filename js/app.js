@@ -48,7 +48,7 @@ const toDate = value => {
 };
 const dateText = value => {
   const date = toDate(value);
-  return date ? date.toLocaleString("zh-TW", { hour12: false }) : "-";
+  return date ? date.toLocaleString("zh-TW", { hour12: false, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
 };
 const todayKey = () => new Date().toISOString().slice(0, 10).replaceAll("-", "");
 const escapeHtml = value => String(value ?? "")
@@ -1291,6 +1291,7 @@ async function initProductDetail() {
       </div>
       <div class="price">${money(product.price)}</div>
       <p class="product-spec-summary">${escapeHtml(product.spec || '')}</p>
+      ${canOrder ? `<div class="product-buy-quantity"><label for="cartProductQuantity">買幾份？</label><div class="quantity-control"><button type="button" data-product-step="-1" aria-label="少買一份" disabled>−</button><input id="cartProductQuantity" type="number" inputmode="numeric" min="1" max="${isProductUnlimited(product) ? 999 : Math.min(999, remaining)}" value="1" aria-label="購買份數"><button type="button" data-product-step="1" aria-label="多買一份" ${!isProductUnlimited(product) && remaining <= 1 ? 'disabled' : ''}>＋</button></div></div>` : ''}
       <div class="purchase-facts">
         <div><span>取貨時間</span><strong>${product.pickupTime ? dateText(product.pickupTime) : '依店家通知'}</strong></div>
         <div><span>取貨地點</span><strong>${escapeHtml(product.pickupLocation || '請洽店家')}</strong></div>
@@ -1306,18 +1307,17 @@ async function initProductDetail() {
       </div></details>
       <details class="product-more-details"><summary>預訂、取貨與取消說明</summary>${productOrderNotice(product, { canOrder, wishable, remaining })}${shoppingPolicyNotice()}</details>
       ${pendingOrder ? `<p class="notice">上次預訂結果尚未確認，請先確認結果，避免重複預訂。</p><button class="btn secondary" id="recoverPendingOrderBtn" type="button">確認上次預訂結果</button><button class="btn secondary" id="retryPendingOrderBtn" type="button">以原內容重試預訂</button>` : ""}
-      <div class="product-action-row">
+      <div class="product-action-row simple-product-action">
         <div class="mobile-action-summary">
           <strong>${money(product.price)}</strong>
           <span>${productRemainingText(product)}${product.deadline ? ` · ${deadlineCountdownText(product.deadline)}` : ""}</span>
         </div>
         <div class="product-action-buttons product-action-buttons-share">
-          ${canOrder ? `<button class="btn product-primary-action" id="addProductToCart" type="button">加入購物車</button><button class="btn secondary" id="openOrderModalBtn">直接預訂這一項</button>` : (wishable ? `<a class="btn product-primary-action" href="${escapeHtml(productWishHref(product))}">想再開團</a>` : `<button class="btn product-primary-action" disabled>暫不可預訂</button>`)}
-          <button class="btn secondary" id="shareProductBtn" type="button">分享商品</button>
-          <a class="btn secondary line-share-btn" id="lineShareProductBtn" href="${escapeHtml(lineShareUrl(shareUrl, shareText))}" target="_blank" rel="noopener noreferrer">LINE 分享</a>
+          ${canOrder ? `<button class="btn product-primary-action" id="addProductToCart" type="button">加入購物車</button>` : (wishable ? `<a class="btn product-primary-action" href="${escapeHtml(productWishHref(product))}">想再開團</a>` : `<button class="btn product-primary-action" disabled>暫不可預訂</button>`)}
+
         </div>
       </div>
-      ${productContinueActions(product, { canOrder, wishable })}
+      <details class="product-more-details product-other-tools"><summary>分享、收藏與其他操作</summary><div class="product-small-tools"><button class="btn secondary inline" id="shareProductBtn" type="button">分享給朋友</button><a class="btn secondary inline line-share-btn" id="lineShareProductBtn" href="${escapeHtml(lineShareUrl(shareUrl, shareText))}" target="_blank" rel="noopener noreferrer">分享到 LINE</a>${canOrder ? '<button class="text-button" id="openOrderModalBtn" type="button">只預訂這一項商品</button>' : ''}</div></details>
       <div class="modal" id="orderModal">
         <div class="card modal-panel">
           <button class="modal-close" id="closeOrderModal" type="button" aria-label="關閉">×</button>
@@ -1844,56 +1844,7 @@ function orderSummary(order, options = {}) {
 
 function successOrderSummary(order) {
   const detailHref = privateOrderHref(order.orderId);
-  return `
-    <section class="success-panel card card-body">
-      <div class="success-mark">✓</div>
-      <div>
-        <p class="eyebrow">預訂已送出</p>
-        <h2>${escapeHtml(order.orderId)}</h2>
-        <p class="muted">請保留訂單編號與查詢碼，查詢碼可查看此訂單，請勿公開分享。</p>
-      </div>
-    </section>
-    <section class="success-grid">
-      <div class="card card-body">
-        <div class="section-head">
-          <h2>訂單資訊</h2>
-          ${statusBadge(order.status)}
-        </div>
-        <div class="info-list">
-          <div class="info-row"><span>訂單編號</span><strong>${escapeHtml(order.orderId)}</strong></div>
-          <div class="info-row"><span>下單時間</span><strong>${orderDateText(order)}</strong></div>
-          <div class="info-row"><span>總金額</span><strong>${money(order.totalAmount)}</strong></div>
-          <div class="info-row"><span>付款方式</span><strong>${escapeHtml(paymentMethodLabel(order))}</strong></div>
-          <div class="info-row"><span>付款狀態</span><strong>${escapeHtml(paymentLabel(order))}</strong></div>
-        </div>
-      </div>
-      <div class="card card-body">
-        <h2>商品資訊</h2>
-        <div class="order-product-mini">
-          ${optimizedImage("", order.productName || "商品")}
-          <div>
-            <h3>${escapeHtml(order.productName || "-")}</h3>
-            <p class="meta">${escapeHtml(order.productCategory || "其他")} · ${Number(order.quantity || 0)} 份</p>
-            <strong class="price">${money(order.price || 0)}</strong>
-          </div>
-        </div>
-      </div>
-      <div class="card card-body">
-        <h2>取貨資訊</h2>
-        <div class="info-list">
-          <div class="info-row"><span>取貨時間</span><strong>${dateText(order.pickupTime)}</strong></div>
-          <div class="info-row"><span>取貨地點</span><strong>${escapeHtml(order.pickupLocation || "-")}</strong></div>
-        </div>
-      </div>
-      <div class="card card-body success-actions">
-        <button class="btn secondary" id="copyOrderIdBtn" type="button" data-copy="${escapeHtml(order.orderId)}">複製訂單編號</button>
-        <button class="btn secondary" id="copyOrderAccessBtn" type="button" data-copy="${escapeHtml(accessFor(order.orderId))}">複製查詢碼</button>
-        <a class="btn" href="${detailHref}">查看訂單</a>
-        <a class="btn secondary" href="products.html">繼續購物</a>
-      </div>
-    </section>
-    ${shoppingPolicyNotice()}
-  `;
+  return `<section class="card card-body simple-success"><div class="success-mark">✓</div><h2>預訂成功！</h2><p>店家會依訂單狀態準備商品。取貨前，可到「我的訂單」確認是否可以取貨。</p><div class="simple-receipt"><div><span>取貨時付現金</span><strong>${money(order.totalAmount)}</strong></div><div><span>取貨時間</span><strong>${dateText(order.pickupTime)}</strong></div><div><span>取貨地點</span><strong>${escapeHtml(order.pickupLocation || '請向店家確認')}</strong></div><div><span>訂單編號</span><strong>${escapeHtml(order.orderId)}</strong></div></div><a class="btn" href="${detailHref}">查看取貨進度</a><a class="simple-continue" href="products.html">繼續逛商品</a><details class="receipt-tools"><summary>換手機查詢？保存訂單編號與查詢碼</summary><p>這支手機已保存查詢資料。換裝置時需要訂單編號和查詢碼，請勿公開分享。</p><button class="btn secondary" id="copyOrderIdBtn" type="button" data-copy="${escapeHtml(order.orderId)}">複製訂單編號</button><button class="btn secondary" id="copyOrderAccessBtn" type="button" data-copy="${escapeHtml(accessFor(order.orderId))}">複製查詢碼</button></details></section>`;
 }
 
 function cancelRequestInfo(order) {

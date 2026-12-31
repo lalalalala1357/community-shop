@@ -11,23 +11,36 @@ function feedback(message) {
   node.textContent = message;
 }
 function addNavigation() { updateShopNavigation(); }
-let toastTimer;
 function cartFeedback() {
-  document.querySelector('#cartAddedToast')?.remove(); clearTimeout(toastTimer);
-  const node = document.createElement('div'); node.id = 'cartAddedToast'; node.className = 'customer-toast'; node.setAttribute('role', 'status');
-  node.innerHTML = `<span>已加入購物車</span><a href="${shopHref('cart.html')}">查看購物車 →</a>`;
-  document.body.append(node); toastTimer = setTimeout(() => node.remove(), 4500);
+  document.querySelector('#cartAddedToast')?.remove();
+  const count = readCart().reduce((sum, line) => sum + line.quantity, 0);
+  const node = document.createElement('div'); node.id = 'cartAddedToast'; node.className = 'customer-toast simple-cart-added'; node.setAttribute('role', 'status');
+  node.innerHTML = `<button type="button" class="added-close" aria-label="關閉加入成功提示">×</button><strong>已加入購物車，共 ${count} 件</strong><div><a href="${shopHref('products.html')}" class="added-continue">繼續挑商品</a><a href="${shopHref('cart.html')}" class="added-checkout">去預訂 →</a></div>`;
+  node.querySelector('button').addEventListener('click', () => { node.remove(); document.querySelector('#addProductToCart')?.focus(); });
+  document.body.append(node);
 }
 async function productTools(product) {
   const root = document.querySelector('#productDetail'); if (!root || root.querySelector('#productExtras')) return;
   const tools = document.createElement('section'); tools.id = 'productExtras'; tools.className = 'card card-body retail-stack';
-  tools.innerHTML = `<div class="product-extras-actions"><a class="btn secondary inline" href="${shopHref('cart.html')}">查看購物車</a><button class="btn secondary inline" id="favoriteProduct" type="button">收藏商品</button><a class="section-more" href="${shopHref('products.html')}">繼續逛商品</a></div><div id="variantOptions"></div>`;
-  root.append(tools);
+  tools.innerHTML = '<div id="variantOptions"></div>';
+  root.querySelector('.product-other-tools .product-small-tools')?.insertAdjacentHTML('beforeend', '<button class="text-button" id="favoriteProduct" type="button">收藏商品（需會員）</button>');
+  root.querySelector('.product-buy-quantity')?.after(tools);
+  if (!tools.isConnected) root.append(tools);
+  const quantity = root.querySelector('#cartProductQuantity');
+  function updateQuantity() {
+    if (!quantity) return;
+    const count = Number(quantity.value);
+    const buy = document.querySelector('#addProductToCart'); if (buy) buy.textContent = Number.isSafeInteger(count) && count > 1 ? `加入購物車（${count} 份）` : '加入購物車';
+    const total = document.querySelector('.simple-product-action .mobile-action-summary strong'); if (total && quantity.checkValidity()) total.textContent = `小計 ${moneyMinor(Math.round(product.price * 100) * count)}`;
+    root.querySelectorAll('[data-product-step]').forEach(button => { button.disabled = Number(button.dataset.productStep) < 0 ? Number(quantity.value) <= 1 : Number(quantity.value) >= Number(quantity.max); });
+  }
+  root.querySelectorAll('[data-product-step]').forEach(button => button.addEventListener('click', () => { if (!quantity.checkValidity()) quantity.value = '1'; quantity.value = String(Math.max(1, Math.min(Number(quantity.max), Number(quantity.value) + Number(button.dataset.productStep)))); updateQuantity(); }));
+  quantity?.addEventListener('input', updateQuantity);
   root.querySelector('#addProductToCart')?.addEventListener('click', () => {
-    try { if (product.isActive === false || product.archivedAt) throw new Error('此商品目前未上架'); addCart(product, Number(document.querySelector('#orderQuantity')?.value || 1)); addNavigation(); cartFeedback(); }
+    try { if (product.isActive === false || product.archivedAt) throw new Error('此商品目前未上架'); if (quantity && !quantity.reportValidity()) return; addCart(product, Number(quantity?.value || 1)); addNavigation(); cartFeedback(); }
     catch (error) { feedback(error.message); }
   });
-  tools.querySelector('#favoriteProduct').addEventListener('click', async () => {
+  root.querySelector('#favoriteProduct')?.addEventListener('click', async () => {
     if (!auth.currentUser) { location.href = shopHref('account.html'); return; }
     try { await retailCall('account.favorite', { storeId: currentStore(), productId: product.id }); feedback('已收藏，可至會員中心查看。'); } catch (error) { feedback(error.message); }
   });
@@ -40,8 +53,8 @@ async function orderTools(order) {
   const root = document.querySelector('#orderDetail, #orderSuccess'); if (!root || root.querySelector('#orderExtras')) return;
   const box = document.createElement('section'); box.id = 'orderExtras'; box.className = 'card card-body retail-stack';
   box.innerHTML = `${order.items ? `<h2>商品明細</h2>${order.items.map(item => `<div class="retail-list-item"><strong>${e(item.name)} ${e(item.variantLabel)}</strong><span>預訂 ${item.quantity}／已交付 ${item.deliveredQuantity}／已退款 ${item.refundedQuantity}</span><span>${moneyMinor(item.totalMinor)}</span></div>`).join('')}` : ''}
-    <p>付款方式：到店現金。退款與實物回庫由店家分別核對。</p>
-    ${['已下單', '可取貨'].includes(order.status) ? `<form id="orderChangeRequest" class="form retail-form"><h2>申請取消或修改</h2><p>送出後須由店家核准；不會立即取消或退款。</p><label>申請類型<select name="type"><option value="cancel">申請取消整筆訂單</option><option value="change">申請修改資料</option></select></label>${order.orderKind !== 'cart' ? '<label>希望修改的數量（選填）<input name="quantity" type="number" min="1" max="999"></label>' : ''}<label>希望修改的備註（選填）<textarea name="note" maxlength="1000"></textarea></label><label>申請原因<textarea name="reason" maxlength="1000" required></textarea></label><button class="btn secondary" type="submit">送出申請</button></form>` : ''}<div id="orderRequestHistory"></div>`;
+    <p class="checkout-help">到店付現金；有問題可聯絡店家協助。</p>
+    ${['已下單', '可取貨'].includes(order.status) ? `<details class="customer-change-tools"><summary>需要修改或取消預訂？</summary><form id="orderChangeRequest" class="form retail-form"><h2>申請取消或修改</h2><p>送出後須由店家核准；不會立即取消或退款。</p><label>申請類型<select name="type"><option value="cancel">申請取消整筆訂單</option><option value="change">申請修改資料</option></select></label>${order.orderKind !== 'cart' ? '<label>希望修改的數量（選填）<input name="quantity" type="number" min="1" max="999"></label>' : ''}<label>希望修改的備註（選填）<textarea name="note" maxlength="1000"></textarea></label><label>申請原因<textarea name="reason" maxlength="1000" required></textarea></label><button class="btn secondary" type="submit">送出申請</button></form></details>` : ''}<div id="orderRequestHistory"></div>`;
   root.append(box);
   const proof = { orderId: order.orderId, accessToken: accessFor(order.orderId), storeId: order.storeId || currentStore() };
   async function refresh() {

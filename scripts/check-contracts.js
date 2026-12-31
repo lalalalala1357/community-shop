@@ -14,4 +14,4 @@ assert.equal(readFileSync('js/services/payment-core.js', 'utf8'), readFileSync(r
 for (const file of ['js/services/batch-core.js', 'js/services/image-policy.js', 'js/services/image-client.js']) assert.equal(readFileSync(file, 'utf8'), readFileSync(resolve(process.env.ADMIN_WORKSPACE, file), 'utf8'), `Shared repair contract differs: ${file}`);
 for (const file of ['image-policy.js', 'catalog-core.js']) assert.equal(readFileSync(`functions/src/${file}`, 'utf8'), readFileSync(`js/services/${file}`, 'utf8'));
 
-for (const file of ['js/services/retail-api.js', 'js/services/site-context.js', 'css/retail.css', 'css/experience.css']) assert.equal(readFileSync(file, 'utf8'), readFileSync(resolve(process.env.ADMIN_WORKSPACE, file), 'utf8'), `Shared cash workflow differs: ${file}`);
+for (const file of ['js/services/retail-api.js', 'js/services/site-context.js', 'css/retail.css', 'css/experience.css', 'css/simple.css']) assert.equal(readFileSync(file, 'utf8'), readFileSync(resolve(process.env.ADMIN_WORKSPACE, file), 'utf8'), `Shared cash workflow differs: ${file}`);

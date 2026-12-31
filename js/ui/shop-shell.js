@@ -8,7 +8,7 @@ const paths = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>'
 };
 const icon = name => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
-const links = [['products.html', '逛商品', 'shop'], ['cart.html', '購物車', 'cart'], ['order-search.html', '我的訂單', 'order'], ['account.html', '會員', 'user']];
+const links = [['products.html', '逛商品', 'shop'], ['cart.html', '購物車', 'cart'], ['order-search.html', '我的訂單', 'order']];
 export function updateShopNavigation() {
   if (!document.body.classList.contains('customer-ui')) return;
   let count = 0;
@@ -26,7 +26,8 @@ if (!document.body.dataset.page?.startsWith('admin') && document.body.dataset.pa
   document.querySelector('header .nav')?.replaceChildren();
   const topNav = document.querySelector('header .nav');
   if (topNav) { topNav.innerHTML = markup; topNav.setAttribute('aria-label', '購物導覽'); }
-  const bottom = document.querySelector('.bottom-nav');
+  let bottom = document.querySelector('.bottom-nav');
+  if (!bottom) { bottom = document.createElement('nav'); bottom.className = 'bottom-nav'; (document.querySelector('.app-shell') || document.body).append(bottom); }
   if (bottom) { bottom.innerHTML = markup; bottom.setAttribute('aria-label', '手機購物導覽'); }
   const skip = document.createElement('a'); skip.className = 'skip-link'; skip.href = '#mainContent'; skip.textContent = '跳到主要內容';
   const main = document.querySelector('main'); if (main) { main.id ||= 'mainContent'; document.body.prepend(skip); }

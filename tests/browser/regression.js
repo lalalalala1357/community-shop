@@ -60,6 +60,7 @@ try {
   const ctx = await context({ viewport: { width: 1365, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(`${customer.base}/product.html?id=browser-product&emulator=1`);
+  if (!await page.locator('#openOrderModalBtn').isVisible()) await page.locator('.product-other-tools summary').click();
   await page.locator('#openOrderModalBtn').click();
   await page.locator('#orderForm input[name="customerName"]').fill('隔離瀏覽器測試');
   await page.locator('#orderForm input[name="phone"]').fill('0912345678');
@@ -69,6 +70,7 @@ try {
   assert.equal((await db.collection('orders').get()).size, 0, 'first confirmation must not create an order');
   await page.locator('#orderSubmitBtn').click();
   await page.waitForURL(/order-success\.html/);
+  await page.locator('.receipt-tools summary').click();
   await page.locator('#copyOrderAccessBtn').waitFor();
   const orderId = new URL(page.url()).searchParams.get('id');
   const accessToken = await page.locator('#copyOrderAccessBtn').getAttribute('data-copy');
@@ -109,6 +111,7 @@ try {
   await db.doc('products/recovery-product').set({ ...((await db.doc('products/browser-product').get()).data()), id: 'recovery-product', name: '逾時復原測試', price: 7, stockLimit: 1 });
   const recoveryPage = await ctx.newPage();
   await recoveryPage.goto(`${customer.base}/product.html?id=recovery-product&emulator=1`);
+  if (!await recoveryPage.locator('#openOrderModalBtn').isVisible()) await recoveryPage.locator('.product-other-tools summary').click();
   await recoveryPage.locator('#openOrderModalBtn').click();
   await recoveryPage.locator('#orderForm input[name="customerName"]').fill('逾時測試');
   await recoveryPage.locator('#orderForm input[name="phone"]').fill('0987654321');
@@ -161,7 +164,7 @@ try {
     for (const route of ['index.html', 'products.html', 'product.html?id=browser-product', 'wish.html', 'order-search.html', 'store.html']) {
       await page.goto(`${customer.base}/${route}${route.includes('?') ? '&' : '?'}emulator=1`);
       await page.locator('main').waitFor();
-      if (route.startsWith('product.html')) await page.locator('#openOrderModalBtn').waitFor();
+      if (route.startsWith('product.html')) await page.locator('#openOrderModalBtn').waitFor({ state: 'attached' });
       if (route === 'products.html') await page.locator('.product-card:not(.product-card-skeleton)').first().waitFor();
       if (route === 'index.html') await page.locator('#latestProductList .product-card:not(.product-card-skeleton)').first().waitFor();
       if (route === 'wish.html') await page.locator('.wish-card').first().waitFor();
@@ -177,12 +180,13 @@ try {
           const recommendation = page.locator('#relatedProductsList .product-card:not(.product-card-skeleton)').first();
           await recommendation.waitFor({ state: 'visible' });
           await recommendation.scrollIntoViewIfNeeded();
-          for (const id of ['openOrderModalBtn', 'shareProductBtn', 'lineShareProductBtn']) assert.equal(await page.locator(`#${id}`).evaluate(button => {
+          for (const id of ['addProductToCart']) assert.equal(await page.locator(`#${id}`).evaluate(button => {
             const box = button.getBoundingClientRect();
             return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
           }), true, `${name}: ${id} obscured by recommendation/navigation`);
           await page.screenshot({ path: `test-results/product-actions-${name}.png`, animations: 'disabled' });
-          await page.locator('#openOrderModalBtn').click();
+          if (!await page.locator('#openOrderModalBtn').isVisible()) await page.locator('.product-other-tools summary').click();
+  await page.locator('#openOrderModalBtn').click();
           await page.locator('#orderModal.open').waitFor();
           for (const id of ['closeOrderModal', 'orderSubmitBtn']) {
             await page.locator(`#${id}`).scrollIntoViewIfNeeded();

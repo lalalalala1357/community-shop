@@ -8,6 +8,15 @@ import { initStoreInfo } from './store-info.js';
 
 const root = document.querySelector('#cartPage');
 let quote, confirmInput, busy = false;
+function checkoutStage(review) {
+  const layout = root.querySelector('.checkout-layout'); if (!layout) return;
+  layout.classList.toggle('is-review', review);
+  root.querySelector('.checkout-main').hidden = review;
+  root.querySelector('#cartBack').hidden = !review;
+  root.querySelectorAll('[data-edit-only]').forEach(node => { node.hidden = review; });
+  const hint = document.querySelector('.checkout-heading > p'); if (hint) hint.textContent = review ? '核對取貨人、金額與取貨資訊，確認後再送出。' : '先填姓名與手機，下一步確認金額，再送出預訂。';
+  document.querySelector('#checkoutHeading')?.replaceChildren(document.createTextNode(review ? '確認預訂' : '購物車與取貨資料'));
+}
 let draft = {}, latestMessage = "";
 function message(value) {
   latestMessage = value;
@@ -17,7 +26,8 @@ function message(value) {
 function invalidateQuote() {
   quote = confirmInput = null;
   const target = root.querySelector('#cartQuote'); if (target) target.innerHTML = '';
-  const button = root.querySelector('#cartSubmit'); if (button) button.textContent = '確認預訂內容';
+  const button = root.querySelector('#cartSubmit'); if (button) button.textContent = '下一步：確認取貨與金額';
+  checkoutStage(false);
   document.querySelectorAll('[data-checkout-step]').forEach(node => node.classList.toggle('active', node.dataset.checkoutStep === '1'));
 }
 async function render() {
@@ -43,16 +53,16 @@ async function render() {
         <label class="retail-check"><input name="agree" type="checkbox" required><span>我已閱讀<a href="${shopHref('store.html')}" target="_blank" rel="noopener">取貨、取消與個資說明</a></span></label>
       </form>
     </section><aside class="card card-body checkout-summary" aria-label="確認預訂">
-      <h2>預訂摘要</h2><p class="checkout-help">${lines.reduce((sum, line) => sum + line.quantity, 0)} 件商品・到店付現金</p>
-      <div class="summary-total"><span>商品預估合計</span><strong>${moneyMinor(subtotal)}</strong></div>
-      <p class="checkout-help">按下確認後，會顯示店家確認的金額與取貨時間。不同取貨批次需分開預訂。</p>
+      <h2 data-edit-only>先確認，再送出</h2><p class="checkout-help" data-edit-only>${lines.reduce((sum, line) => sum + line.quantity, 0)} 件商品・到店付現金</p>
+      <div class="summary-total" data-edit-only><span>商品預估合計</span><strong>${moneyMinor(subtotal)}</strong></div>
+      <p class="checkout-help" data-edit-only>下一步會讓你確認金額與取貨資訊，還不會送出訂單。不同批次的商品請分開預訂。</p>
       <div id="cartQuote" aria-live="polite" tabindex="-1"></div>
-      <button class="btn" type="submit" form="cartCheckout" id="cartSubmit" ${pending || !lines.length ? 'disabled' : ''}>確認預訂內容</button>
+      <button class="btn" type="submit" form="cartCheckout" id="cartSubmit" ${pending || !lines.length ? 'disabled' : ''}>下一步：確認取貨與金額</button><button class="text-button checkout-back" type="button" id="cartBack" hidden>← 修改商品或取貨資料</button>
       <p class="checkout-help" style="margin:12px 0 0">不需要填信用卡，也不會線上扣款。</p>
     </aside></div>`;
   function changeQuantity(productId, quantity) {
     if (busy) return;
-    try { updateCart(productId, quantity); render(); } catch (error) { message(error.message); }
+    try { updateCart(productId, quantity); render(); } catch (error) { message(error.message); render(); }
   }
   root.querySelectorAll('[data-cart-quantity]').forEach(input => input.addEventListener('change', () => changeQuantity(input.dataset.cartQuantity, Number(input.value))));
   root.querySelectorAll('[data-cart-step]').forEach(button => button.addEventListener('click', () => {
@@ -66,6 +76,8 @@ async function render() {
     catch (error) { message(error.message); event.target.disabled = false; }
   });
   const form = root.querySelector('#cartCheckout');
+  checkoutStage(false);
+  root.querySelector('#cartBack').addEventListener('click', () => { invalidateQuote(); form.querySelector('[name="customerName"]').focus(); });
   for (const [key, value] of Object.entries(draft)) { const input = form.elements.namedItem(key); if (input) { if (input.type === 'checkbox') input.checked = value === 'on'; else input.value = value; } }
   form.addEventListener('input', () => { draft = Object.fromEntries(new FormData(form)); invalidateQuote(); });
   form.addEventListener('invalid', event => { event.target.closest('details')?.setAttribute('open', ''); }, true);
@@ -87,15 +99,16 @@ async function render() {
         button.textContent = '正在確認金額…';
         quote = await retailCall('cart.quote', data); confirmInput = fingerprint;
         const target = root.querySelector('#cartQuote');
-        target.innerHTML = `<h3>最後確認，還沒送出喔</h3>${quote.items.map(item => `<div class="quote-line"><span>${e(item.name)} ${e(item.variantLabel)} × ${item.quantity}</span><strong>${moneyMinor(item.totalMinor)}</strong></div>`).join('')}<p class="checkout-help">商品合計 ${moneyMinor(quote.subtotalMinor)}・優惠 ${moneyMinor(quote.discountMinor)}</p><div class="summary-total"><span>到店付現金</span><strong>${moneyMinor(quote.totalMinor)}</strong></div><div class="quote-pickup"><strong>取貨地點</strong>${e(quote.pickupLocation || profile.pickupLocation)}<strong style="margin-top:10px">取貨時間</strong>${e(quote.pickupTime ? new Date(quote.pickupTime).toLocaleString('zh-TW') : '依店家通知')}</div>`;
-        button.textContent = '確認送出現金預訂';
+        target.innerHTML = `<h3>資料對了，就可以送出</h3><p>取貨人：${e(values.customerName)}<br>手機：${e(values.phone)}</p>${quote.items.map(item => `<div class="quote-line"><span>${e(item.name)} ${e(item.variantLabel)} × ${item.quantity}</span><strong>${moneyMinor(item.totalMinor)}</strong></div>`).join('')}<p class="checkout-help">商品合計 ${moneyMinor(quote.subtotalMinor)}・優惠 ${moneyMinor(quote.discountMinor)}</p><div class="summary-total"><span>到店付現金</span><strong>${moneyMinor(quote.totalMinor)}</strong></div><div class="quote-pickup"><strong>取貨地點</strong>${e(quote.pickupLocation || profile.pickupLocation)}<strong style="margin-top:10px">取貨時間</strong>${e(quote.pickupTime ? new Date(quote.pickupTime).toLocaleString('zh-TW') : '依店家通知')}</div>`;
+        button.textContent = '確認送出預訂';
+        checkoutStage(true);
         document.querySelectorAll('[data-checkout-step]').forEach(node => node.classList.toggle('active', node.dataset.checkoutStep === '2'));
         target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
       }
       button.textContent = '正在送出預訂…';
       const result = await submitCart({ ...data, expectedTotalMinor: quote.totalMinor, lines: quote.items.map(item => ({ productId: item.productId, quantity: item.quantity, expectedPriceMinor: item.unitPriceMinor })) });
       location.href = shopHref(`order-success.html?id=${encodeURIComponent(result.orderId)}#key=${encodeURIComponent(result.accessToken)}`);
-    } catch (error) { message(error.message || '預訂失敗，請保留原內容後再試'); button.textContent = confirmInput ? '確認送出現金預訂' : '確認預訂內容'; }
+    } catch (error) { message(error.message || '預訂失敗，請保留原內容後再試'); button.textContent = confirmInput ? '確認送出預訂' : '下一步：確認取貨與金額'; }
     finally {
       busy = false; button.disabled = !!pendingCart();
       controls.forEach((node, index) => { node.disabled = disabledBefore[index]; }); fields.forEach(input => { input.disabled = false; });

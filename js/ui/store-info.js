@@ -21,7 +21,7 @@ function renderStoreInfo() {
   if (shell) {
     const footer = document.querySelector('.store-footer') || document.createElement('footer');
     footer.className = 'store-footer container';
-    footer.innerHTML = `<strong>${escape(resolved.name)}</strong><a href="store.html">店家資訊與購物說明</a>${contactHref() ? `<a href="${escape(contactHref())}" rel="noopener noreferrer">${escape(resolved.contactLabel || '聯絡店家')}</a>` : ''}`;
+    footer.innerHTML = `<strong>${escape(resolved.name)}</strong><a href="store.html">取貨地點與店家資訊</a><a href="account.html">會員登入（選用）</a>${contactHref() ? `<a href="${escape(contactHref())}" rel="noopener noreferrer">${escape(resolved.contactLabel || '聯絡店家')}</a>` : ''}`;
     shell.insertBefore(footer, document.querySelector('.bottom-nav'));
   }
   const root = document.querySelector('#storeInformation');
